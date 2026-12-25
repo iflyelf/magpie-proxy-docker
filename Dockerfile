@@ -261,9 +261,10 @@ COPY --from=builder /out/config /config
 # 拷贝 CLIProxyAPI 编译产物与官方配置示例
 COPY --from=cliproxy-builder /out/CLIProxyAPI /CLIProxyAPI/CLIProxyAPI
 COPY --from=cliproxy-builder /out/cliproxy-config.example.yaml /CLIProxyAPI/config.example.yaml
+COPY scripts/cliproxyapi-entrypoint.sh /usr/local/bin/cliproxyapi-entrypoint.sh
 
 RUN set -eux; \
-    chmod 0755 /magpie /CLIProxyAPI/CLIProxyAPI; \
+    chmod 0755 /magpie /CLIProxyAPI/CLIProxyAPI /usr/local/bin/cliproxyapi-entrypoint.sh; \
     ln -sf /magpie /usr/local/bin/magpie; \
     ln -sf /CLIProxyAPI/CLIProxyAPI /usr/local/bin/CLIProxyAPI; \
     ln -sf /CLIProxyAPI/CLIProxyAPI /usr/local/bin/cliproxyapi; \

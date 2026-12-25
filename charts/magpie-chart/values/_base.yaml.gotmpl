@@ -40,7 +40,7 @@ cliproxyPgHost: '{{ env "CLIPROXY_PG_HOST" | default "10.0.51.88" }}'
 cliproxyPgPort: {{ env "CLIPROXY_PG_PORT" | default "6000" }}
 cliproxyPgDatabase: '{{ env "CLIPROXY_PG_DATABASE" | default "cliproxyapi" }}'
 cliproxyPgUser: '{{ env "CLIPROXY_PG_USER" | default "iflyelf" }}'
-# 密码禁止写入仓库，必须通过环境变量 CLIPROXY_PG_PASSWORD 注入（特殊字符请 URL 编码）
+# 密码禁止写入仓库，必须通过环境变量 CLIPROXY_PG_PASSWORD 注入（Chart 自动进行 URL 编码）
 cliproxyPgPassword: '{{ env "CLIPROXY_PG_PASSWORD" | default "" }}'
 cliproxyPgstoreSchema: '{{ env "CLIPROXY_PGSTORE_SCHEMA" | default "public" }}'
 

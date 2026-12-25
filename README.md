@@ -62,7 +62,7 @@ CLIProxyAPI 的敏感配置不写入仓库，请通过环境变量注入：
 
 ```bash
 export CLIPROXY_MANAGEMENT_PASSWORD='<管理密码>'
-export CLIPROXY_PGSTORE_DSN='postgresql://<user>:<url-encoded-password>@10.0.51.88:6000/cliproxyapi'
+export CLIPROXY_PGSTORE_DSN='postgresql://<user>:<url-encoded-password>@10.0.51.88:6000/cliproxyapi'  # 或使用 CLIPROXY_PG_PASSWORD 原始密码（自动编码）
 docker compose up -d
 ```
 
@@ -242,7 +242,7 @@ npm / npx 缓存位于 `/config/home/.npm`，uv 缓存与自动下载的 Python 
 | `PGSTORE_SCHEMA` | `public`（Chart） | PostgreSQL schema |
 | `CLIPROXY_PG_HOST` / `CLIPROXY_PG_PORT` | `10.0.51.88` / `6000`（Chart） | 未设置 `CLIPROXY_PGSTORE_DSN` 时用于自动拼装 DSN |
 | `CLIPROXY_PG_DATABASE` / `CLIPROXY_PG_USER` | `cliproxyapi` / `iflyelf`（Chart） | 未设置 `CLIPROXY_PGSTORE_DSN` 时用于自动拼装 DSN |
-| `CLIPROXY_PG_PASSWORD` | 空（Chart，禁止入库） | 未设置 `CLIPROXY_PGSTORE_DSN` 时用于自动拼装 DSN（URL 编码） |
+| `CLIPROXY_PG_PASSWORD` | 空（Chart，禁止入库） | 未设置 `CLIPROXY_PGSTORE_DSN` 时自动 URL 编码并拼装 DSN |
 
 > ⚠️ 请勿将 `MANAGEMENT_PASSWORD`、`PGSTORE_DSN` 中的真实密码写入 `docker-compose.yml`、Chart values 或提交到 Git 仓库。
 

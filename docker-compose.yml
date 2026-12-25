@@ -65,7 +65,7 @@ services:
     # 国内推荐改用华为云 SWR:
     # image: swr.cn-east-3.myhuaweicloud.com/iflyelf/magpie:latest
     # 覆盖镜像默认 entrypoint（默认运行 magpie），改为运行 CLIProxyAPI
-    entrypoint: ["/usr/bin/tini", "--", "/CLIProxyAPI/CLIProxyAPI"]
+    entrypoint: ["/usr/bin/tini", "--", "/usr/local/bin/cliproxyapi-entrypoint.sh"]
     command: ["-config", "/CLIProxyAPI/config.yaml"]
     working_dir: /CLIProxyAPI
     # 宿主机共享进程命名空间
@@ -102,8 +102,16 @@ services:
     environment:
       DEPLOY: cloud
       MANAGEMENT_PASSWORD: ${CLIPROXY_MANAGEMENT_PASSWORD:-change-me}
-      # CLIProxyAPI 数据库连接通过 PGSTORE_DSN 环境变量注入（不要写明文密码）
+      # CLIProxyAPI 数据库连接通过环境变量注入（不要写明文密码）
+      # 方式一：直接提供完整 DSN（优先级最高）
       PGSTORE_DSN: ${CLIPROXY_PGSTORE_DSN:-}
+      # 方式二：提供原始密码和连接信息，由入口脚本自动 URL 编码并拼装 PGSTORE_DSN
+      CLIPROXY_PG_HOST: ${CLIPROXY_PG_HOST:-10.0.51.88}
+      CLIPROXY_PG_PORT: ${CLIPROXY_PG_PORT:-6000}
+      CLIPROXY_PG_DATABASE: ${CLIPROXY_PG_DATABASE:-cliproxyapi}
+      CLIPROXY_PG_USER: ${CLIPROXY_PG_USER:-iflyelf}
+      CLIPROXY_PG_PASSWORD: ${CLIPROXY_PG_PASSWORD:-}
+      PGSTORE_SCHEMA: ${CLIPROXY_PGSTORE_SCHEMA:-public}
       # 镜像默认 HOME=/config/home，CLIProxyAPI 使用 /root/.cli-proxy-api 作为认证目录
       HOME: /root
     # 配置容器连接的网络

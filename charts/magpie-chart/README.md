@@ -107,7 +107,7 @@ Chart 会创建：
 | `CLIPROXY_PGSTORE_DSN` | CLIProxyAPI PostgreSQL 完整 DSN（优先） | 空（与密码字段均未设置时使用本地文件存储） |
 | `CLIPROXY_PG_HOST` / `CLIPROXY_PG_PORT` | PostgreSQL 主机/端口 | `10.0.51.88` / `6000` |
 | `CLIPROXY_PG_DATABASE` / `CLIPROXY_PG_USER` | PostgreSQL 库名/用户 | `cliproxyapi` / `iflyelf` |
-| `CLIPROXY_PG_PASSWORD` | PostgreSQL 密码（URL 编码，禁止入库） | 空 |
+| `CLIPROXY_PG_PASSWORD` | PostgreSQL 密码（原始密码，禁止入库；Chart 自动 URL 编码） | 空 |
 | `CLIPROXY_PGSTORE_SCHEMA` | PostgreSQL schema | `public` |
 | `CEPH_CLUSTER_ID` | Ceph clusterID | 生产默认 |
 | `CEPH_FS_NAME` | CephFS 名称 | `cephfs` |
@@ -127,20 +127,20 @@ CLIProxyAPI 的 PostgreSQL 存储连接由环境变量 **`PGSTORE_DSN`** 控制�
 
 两种配置方式：
 
-1. 直接提供完整 DSN（优先级最高，推荐，密码特殊字符需 URL 编码）：
+1. 直接提供完整 DSN（优先级最高；如密码含特殊字符，DSN 中需自行 URL 编码）：
 
 ```bash
 export CLIPROXY_PGSTORE_DSN='postgresql://iflyelf:<url-encoded-password>@10.0.51.88:6000/cliproxyapi'
 ```
 
-2. 分别提供主机/端口/库/用户/密码，由 Chart 自动拼装 `PGSTORE_DSN`：
+2. 推荐：只提供原始密码和连接信息，由 Chart 自动进行 URL 编码并拼装 `PGSTORE_DSN`，无需手动编码：
 
 ```bash
 export CLIPROXY_PG_HOST=10.0.51.88
 export CLIPROXY_PG_PORT=6000
 export CLIPROXY_PG_DATABASE=cliproxyapi
 export CLIPROXY_PG_USER=iflyelf
-export CLIPROXY_PG_PASSWORD='<url-encoded-password>'
+export CLIPROXY_PG_PASSWORD='<原始数据库密码>'
 export CLIPROXY_PGSTORE_SCHEMA=public
 ```
 
