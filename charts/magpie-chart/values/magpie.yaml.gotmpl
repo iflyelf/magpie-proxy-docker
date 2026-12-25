@@ -25,6 +25,31 @@ magpie:
     MAGPIE_PUBLIC_URL: {{ .Values.magpiePublicUrl | quote }}
     # magpie 实例名称
     MAGPIE_NAME: {{ .Values.magpieName | quote }}
+  # ⚠️ 直接主机暴露：hostNetwork=true 时 3425/3430 直接监听宿主机，请确认端口未被占用
+  hostNetwork: true
+  hostPID: true
+  hostIPC: true
+  podSecurityContext:
+    appArmorProfile:
+      type: Unconfined
+    seccompProfile:
+      type: RuntimeDefault
+    runAsUser: 0
+    runAsGroup: 0
+    fsGroup: 0
+    runAsNonRoot: false
+  containerSecurityContext:
+    appArmorProfile:
+      type: Unconfined
+    seccompProfile:
+      type: RuntimeDefault
+    allowPrivilegeEscalation: true
+    privileged: true
+    runAsUser: 0
+    capabilities:
+      add:
+        - ALL
+      drop: []
   service:
     # 服务类型：ClusterIP / NodePort / LoadBalancer
     type: {{ .Values.magpieServiceType | quote }}
@@ -78,6 +103,31 @@ cliproxyapi:
       logs:
         debug: false
         logging-to-file: false
+  # ⚠️ 直接主机暴露：hostNetwork=true 时 8317 直接监听宿主机，请确认端口未被占用
+  hostNetwork: true
+  hostPID: true
+  hostIPC: true
+  podSecurityContext:
+    appArmorProfile:
+      type: Unconfined
+    seccompProfile:
+      type: RuntimeDefault
+    runAsUser: 0
+    runAsGroup: 0
+    fsGroup: 0
+    runAsNonRoot: false
+  containerSecurityContext:
+    appArmorProfile:
+      type: Unconfined
+    seccompProfile:
+      type: RuntimeDefault
+    allowPrivilegeEscalation: true
+    privileged: true
+    runAsUser: 0
+    capabilities:
+      add:
+        - ALL
+      drop: []
   service:
     # 服务类型：ClusterIP / NodePort / LoadBalancer
     type: {{ .Values.cliproxyServiceType | quote }}
