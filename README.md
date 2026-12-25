@@ -62,7 +62,7 @@ CLIProxyAPI 的敏感配置不写入仓库，请通过环境变量注入：
 
 ```bash
 export CLIPROXY_MANAGEMENT_PASSWORD='<管理密码>'
-export CLIPROXY_PGSTORE_DSN='postgresql://<user>:<url-encoded-password>@10.0.51.88:6000/cliproxyapi'  # 或使用 CLIPROXY_PG_PASSWORD 原始密码（自动编码）
+export CLIPROXY_PG_PASSWORD='<原始数据库密码>'   # 自动 URL 编码
 docker compose up -d
 ```
 
@@ -235,16 +235,15 @@ npm / npx 缓存位于 `/config/home/.npm`，uv 缓存与自动下载的 Python 
 | --- | --- | --- |
 | `DEPLOY` | `cloud` | 部署模式 |
 | `MANAGEMENT_PASSWORD` | 无（请通过环境变量注入） | 管理 API 密码 |
-| `PGSTORE_DSN` | 空 | PostgreSQL 存储 DSN（通过 Chart 环境变量注入，不在 config.yaml 中），留空使用本地文件存储 |
+| `CLIPROXY_PG_PASSWORD` | 空（禁止入库） | PostgreSQL 原始密码，入口脚本/Chart 自动 URL 编码并生成 `PGSTORE_DSN` |
 | `HOME` | `/root`（CLIProxyAPI 服务） | 认证目录 `~/.cli-proxy-api` 解析基准 |
 | `WRITABLE_PATH` | `/data/cliproxyapi`（Chart） | CLIProxyAPI 可写数据目录 |
 | `PGSTORE_LOCAL_PATH` | `/data/cliproxyapi/pgstore`（Chart） | PostgreSQL 本地缓存目录 |
 | `PGSTORE_SCHEMA` | `public`（Chart） | PostgreSQL schema |
-| `CLIPROXY_PG_HOST` / `CLIPROXY_PG_PORT` | `10.0.51.88` / `6000`（Chart） | 未设置 `CLIPROXY_PGSTORE_DSN` 时用于自动拼装 DSN |
-| `CLIPROXY_PG_DATABASE` / `CLIPROXY_PG_USER` | `cliproxyapi` / `iflyelf`（Chart） | 未设置 `CLIPROXY_PGSTORE_DSN` 时用于自动拼装 DSN |
-| `CLIPROXY_PG_PASSWORD` | 空（Chart，禁止入库） | 未设置 `CLIPROXY_PGSTORE_DSN` 时自动 URL 编码并拼装 DSN |
+| `CLIPROXY_PG_HOST` / `CLIPROXY_PG_PORT` | `10.0.51.88` / `6000` | PostgreSQL 主机/端口，用于自动拼装 DSN |
+| `CLIPROXY_PG_DATABASE` / `CLIPROXY_PG_USER` | `cliproxyapi` / `iflyelf` | PostgreSQL 库名/用户，用于自动拼装 DSN |
 
-> ⚠️ 请勿将 `MANAGEMENT_PASSWORD`、`PGSTORE_DSN` 中的真实密码写入 `docker-compose.yml`、Chart values 或提交到 Git 仓库。
+> ⚠️ 请勿将 `MANAGEMENT_PASSWORD`、`CLIPROXY_PG_PASSWORD` 等真实密码写入 `docker-compose.yml`、Chart values 或提交到 Git 仓库。
 
 ## 特权模式说明
 
@@ -379,7 +378,7 @@ docker run -d --name cliproxyapi --restart always \
   -v "$PWD/logs:/CLIProxyAPI/logs" \
   -e DEPLOY=cloud \
   -e MANAGEMENT_PASSWORD='<管理密码>' \
-  -e PGSTORE_DSN='<PostgreSQL DSN>' \
+  -e CLIPROXY_PG_PASSWORD='<原始数据库密码>' \
   -e HOME=/root \
   -p 8317:8317 \
   iflyelf/magpie:latest -- /CLIProxyAPI/CLIProxyAPI -config /CLIProxyAPI/config.yaml
@@ -403,7 +402,7 @@ Chart 项目位于 [`charts/magpie-chart`](./charts/magpie-chart)：
 ```bash
 cd charts/magpie-chart
 export CLIPROXY_MANAGEMENT_PASSWORD='<管理密码>'
-export CLIPROXY_PGSTORE_DSN='<PostgreSQL DSN>'
+export CLIPROXY_PG_PASSWORD='<原始数据库密码>'
 helmfile -f helmfile.yaml.gotmpl -e prod template
 helmfile -f helmfile.yaml.gotmpl -e prod sync
 ```

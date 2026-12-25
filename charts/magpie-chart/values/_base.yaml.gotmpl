@@ -32,10 +32,8 @@ cliproxyDeploy: '{{ env "CLIPROXY_DEPLOY" | default "cloud" }}'
 cliproxyManagementPassword: '{{ env "CLIPROXY_MANAGEMENT_PASSWORD" | default "change-me" }}'
 
 # ==================== CLIProxyAPI PostgreSQL 配置 ====================
-# CLIProxyAPI 的数据库连接通过环境变量 PGSTORE_DSN 注入（不是 config.yaml 字段）。
-# 方式一：直接提供完整 DSN（优先级最高）
-cliproxyPgstoreDsn: '{{ env "CLIPROXY_PGSTORE_DSN" | default "" }}'
-# 方式二：分别配置主机/端口/库/用户/密码，由 Chart 自动拼装 PGSTORE_DSN
+# CLIProxyAPI 通过环境变量 PGSTORE_DSN 连接 PostgreSQL（不是 config.yaml 字段）。
+# Chart 根据以下连接信息与原始密码自动进行 URL 编码并拼装 PGSTORE_DSN，无需手动编码。
 cliproxyPgHost: '{{ env "CLIPROXY_PG_HOST" | default "10.0.51.88" }}'
 cliproxyPgPort: {{ env "CLIPROXY_PG_PORT" | default "6000" }}
 cliproxyPgDatabase: '{{ env "CLIPROXY_PG_DATABASE" | default "cliproxyapi" }}'

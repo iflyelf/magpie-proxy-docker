@@ -102,10 +102,7 @@ services:
     environment:
       DEPLOY: cloud
       MANAGEMENT_PASSWORD: ${CLIPROXY_MANAGEMENT_PASSWORD:-change-me}
-      # CLIProxyAPI 数据库连接通过环境变量注入（不要写明文密码）
-      # 方式一：直接提供完整 DSN（优先级最高）
-      PGSTORE_DSN: ${CLIPROXY_PGSTORE_DSN:-}
-      # 方式二：提供原始密码和连接信息，由入口脚本自动 URL 编码并拼装 PGSTORE_DSN
+      # CLIProxyAPI 数据库连接：提供原始密码和连接信息，由入口脚本自动 URL 编码并拼装 PGSTORE_DSN（不要写明文密码）
       CLIPROXY_PG_HOST: ${CLIPROXY_PG_HOST:-10.0.51.88}
       CLIPROXY_PG_PORT: ${CLIPROXY_PG_PORT:-6000}
       CLIPROXY_PG_DATABASE: ${CLIPROXY_PG_DATABASE:-cliproxyapi}

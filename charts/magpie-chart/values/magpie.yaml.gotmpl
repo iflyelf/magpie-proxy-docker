@@ -37,9 +37,7 @@ cliproxyapi:
   env:
     DEPLOY: {{ .Values.cliproxyDeploy | quote }}
     MANAGEMENT_PASSWORD: {{ .Values.cliproxyManagementPassword | quote }}
-{{- if .Values.cliproxyPgstoreDsn }}
-    PGSTORE_DSN: {{ .Values.cliproxyPgstoreDsn | quote }}
-{{- else if .Values.cliproxyPgPassword }}
+{{- if .Values.cliproxyPgPassword }}
     PGSTORE_DSN: {{ printf "postgresql://%s:%s@%s:%s/%s" (.Values.cliproxyPgUser | urlquery | replace "+" "%20") (.Values.cliproxyPgPassword | urlquery | replace "+" "%20") .Values.cliproxyPgHost (toString .Values.cliproxyPgPort) .Values.cliproxyPgDatabase | quote }}
 {{- end }}
   extraEnv:

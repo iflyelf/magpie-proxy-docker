@@ -53,7 +53,7 @@ cd /xiaonuo/workspace/docker/magpie-proxy-docker/charts/magpie-chart
 
 # 必填敏感配置（不要写入仓库）
 export CLIPROXY_MANAGEMENT_PASSWORD='<强密码>'
-export CLIPROXY_PGSTORE_DSN='postgresql://<user>:<url-encoded-password>@10.0.51.88:6000/cliproxyapi'
+export CLIPROXY_PG_PASSWORD='<原始数据库密码>'   # Chart 自动 URL 编码并拼装 PGSTORE_DSN
 # 可选：私有镜像拉取密钥
 export MAGPIE_IMAGE_PULL_SECRET='swr-secret'
 
@@ -104,10 +104,9 @@ Chart 会创建：
 | `MAGPIE_NODE_LABEL_KEY` / `MAGPIE_NODE_LABEL_VALUE` | 硬性节点亲和标签 | `application/magpie` / `true` |
 | `MAGPIE_WEB_KEY` | magpie Web UI 固定密钥 | `change-me`（生产必须覆盖） |
 | `CLIPROXY_MANAGEMENT_PASSWORD` | CLIProxyAPI 管理密码 | `change-me`（生产必须覆盖） |
-| `CLIPROXY_PGSTORE_DSN` | CLIProxyAPI PostgreSQL 完整 DSN（优先） | 空（与密码字段均未设置时使用本地文件存储） |
 | `CLIPROXY_PG_HOST` / `CLIPROXY_PG_PORT` | PostgreSQL 主机/端口 | `10.0.51.88` / `6000` |
 | `CLIPROXY_PG_DATABASE` / `CLIPROXY_PG_USER` | PostgreSQL 库名/用户 | `cliproxyapi` / `iflyelf` |
-| `CLIPROXY_PG_PASSWORD` | PostgreSQL 密码（原始密码，禁止入库；Chart 自动 URL 编码） | 空 |
+| `CLIPROXY_PG_PASSWORD` | PostgreSQL 原始密码（禁止入库；Chart 自动 URL 编码并生成 `PGSTORE_DSN`） | 空 |
 | `CLIPROXY_PGSTORE_SCHEMA` | PostgreSQL schema | `public` |
 | `CEPH_CLUSTER_ID` | Ceph clusterID | 生产默认 |
 | `CEPH_FS_NAME` | CephFS 名称 | `cephfs` |
@@ -118,22 +117,13 @@ Chart 会创建：
 | `MAGPIE_CEPH_STORAGE` | PVC 容量 | `20Gi` |
 | `MAGPIE_CEPH_RECLAIM_POLICY` | PV 回收策略 | `Retain` |
 
-> ⚠️ 请勿把真实密码提交到仓库；部署前通过 `CLIPROXY_MANAGEMENT_PASSWORD`、`CLIPROXY_PGSTORE_DSN` 等环境变量注入，或使用外部 Secret。
+> ⚠️ 请勿把真实密码提交到仓库；部署前通过 `CLIPROXY_MANAGEMENT_PASSWORD`、`CLIPROXY_PG_PASSWORD` 等环境变量注入，或使用外部 Secret。
 
 ### CLIProxyAPI 数据库连接配置
 
 CLIProxyAPI 的 PostgreSQL 存储连接由环境变量 **`PGSTORE_DSN`** 控制（不是 `config.yaml` 字段），
-`PGSTORE_SCHEMA` 默认 `public`，`PGSTORE_LOCAL_PATH` 用于本地缓存。
-
-两种配置方式：
-
-1. 直接提供完整 DSN（优先级最高；如密码含特殊字符，DSN 中需自行 URL 编码）：
-
-```bash
-export CLIPROXY_PGSTORE_DSN='postgresql://iflyelf:<url-encoded-password>@10.0.51.88:6000/cliproxyapi'
-```
-
-2. 推荐：只提供原始密码和连接信息，由 Chart 自动进行 URL 编码并拼装 `PGSTORE_DSN`，无需手动编码：
+Chart 会根据以下连接信息与 `CLIPROXY_PG_PASSWORD` 自动进行 URL 编码并拼装 `PGSTORE_DSN`，
+无需手动编码：
 
 ```bash
 export CLIPROXY_PG_HOST=10.0.51.88
@@ -144,8 +134,10 @@ export CLIPROXY_PG_PASSWORD='<原始数据库密码>'
 export CLIPROXY_PGSTORE_SCHEMA=public
 ```
 
-> 未设置 `CLIPROXY_PGSTORE_DSN` 且未设置 `CLIPROXY_PG_PASSWORD` 时，CLIProxyAPI 使用本地文件存储（CephFS PVC）。
-> 密码不会出现在 ConfigMap / values 默认值中，仅写入 Kubernetes Secret `magpie-cliproxyapi-secret`。
+- `PGSTORE_DSN` 由 Chart 自动生成并写入 Kubernetes Secret `magpie-cliproxyapi-secret`；
+- `PGSTORE_SCHEMA` 默认 `public`，`PGSTORE_LOCAL_PATH` 用于本地缓存；
+- 未设置 `CLIPROXY_PG_PASSWORD` 时，CLIProxyAPI 使用本地文件存储（CephFS PVC）；
+- 密码不会出现在 ConfigMap / values 默认值中。
 
 ### CLIProxyAPI 默认配置
 
