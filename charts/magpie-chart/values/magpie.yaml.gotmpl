@@ -1,34 +1,66 @@
 # ============================================
 # magpie + CLIProxyAPI Chart values 模板（由 Helmfile 渲染）
 # ============================================
+# 说明：
+# - 本文件由 Helmfile 根据 values/_base.yaml.gotmpl 与环境变量渲染后传给 Chart；
+# - 所有 .Values.* 均来自 _base.yaml.gotmpl，支持通过环境变量覆盖；
+# - 修改后可用 `helmfile -f helmfile.yaml.gotmpl -e prod template` 校验渲染结果。
+
+# ==================== 镜像配置 ====================
+# 同一镜像同时包含 magpie 与 CLIProxyAPI 二进制，由两个 Deployment 分别用不同入口启动
 image:
+  # 镜像仓库地址（默认华为云 SWR；可覆盖为 Docker Hub 或私有仓库）
   registry: {{ .Values.imageRegistry | quote }}
+  # 镜像仓库路径
   repository: {{ .Values.imageRepository | quote }}
+  # 镜像标签（latest 时配合 pullPolicy=Always 始终拉取最新镜像）
   tag: {{ .Values.imageTag | quote }}
+  # 镜像拉取策略（默认 Always：每次启动/重建均检查并拉取最新镜像）
   pullPolicy: {{ .Values.imagePullPolicy | quote }}
 {{- if .Values.imagePullSecret }}
+  # 私有镜像库拉取密钥（通过环境变量 MAGPIE_IMAGE_PULL_SECRET 注入，留空不启用）
   pullSecrets:
     - name: {{ .Values.imagePullSecret | quote }}
 {{- end }}
 
+# ==================== 调度标签配置 ====================
+# 两个 Deployment 使用硬性节点亲和性：
+#   必须调度到 kubernetes.io/os=linux 且带 nodeLabelKey=nodeLabelValue 标签的节点；
+# 同时配置硬性 Pod 反亲和性（按 kubernetes.io/hostname 分散多副本）。
+# 示例：kubectl label node <node-name> application/magpie=true
 nodeLabelKey: {{ .Values.nodeLabelKey | quote }}
 nodeLabelValue: {{ .Values.nodeLabelValue | quote }}
 
+# ==================== magpie Deployment 配置 ====================
 magpie:
+  # 副本数（默认 1；多副本时依赖节点标签与硬性 Pod 反亲和，且注意宿主机端口冲突）
   replicaCount: {{ .Values.magpieReplicas }}
+  # Web UI 固定密钥（敏感配置，不直接写入 Deployment，由 Secret magpie-secret 注入 MAGPIE_WEB_KEY）
   webKey: {{ .Values.magpieWebKey | quote }}
+
+  # 非敏感环境变量（由 Chart 渲染到 Deployment 容器 env）
   env:
+    # 时区
     TZ: Asia/Shanghai
-    # 网关监听地址（容器内必须 0.0.0.0）
+    # 网关监听地址：容器内必须为 0.0.0.0 才能通过 Service/宿主机访问
     MAGPIE_ADDR: {{ .Values.magpieAddr | quote }}
-    # 其他机器访问网关使用的公开地址，留空自动使用请求地址
+    # 其他机器访问网关使用的公开地址（如 http://192.168.1.20:3425）；留空自动使用请求地址
     MAGPIE_PUBLIC_URL: {{ .Values.magpiePublicUrl | quote }}
-    # magpie 实例名称
+    # magpie 实例名称（多实例/日志展示区分）
     MAGPIE_NAME: {{ .Values.magpieName | quote }}
-  # ⚠️ 直接主机暴露：hostNetwork=true 时 3425/3430 直接监听宿主机，请确认端口未被占用
+
+  # ⚠️ 宿主机直接暴露配置：
+  # hostNetwork=true 时容器直接使用宿主机网络，3425（网关）与 3430（Web UI）端口
+  # 会直接监听在宿主机上；部署前请确认目标节点端口未被占用，并配置好防火墙/安全组。
+  # hostPID/hostIPC 共享宿主机 PID 与 IPC 命名空间，配合特权容器使用。
   hostNetwork: true
   hostPID: true
   hostIPC: true
+
+  # Pod 安全上下文：
+  # - AppArmor Unconfined 规避 Ubuntu kernel 7.0.0-42+ 对进程信号的拦截；
+  # - seccomp 保持 RuntimeDefault；
+  # - 以 root 运行（runAsNonRoot=false）以兼容镜像与宿主机特权操作。
   podSecurityContext:
     appArmorProfile:
       type: Unconfined
@@ -38,6 +70,10 @@ magpie:
     runAsGroup: 0
     fsGroup: 0
     runAsNonRoot: false
+
+  # 容器安全上下文：
+  # - 特权容器 + ALL capabilities，允许操作宿主机进程/命名空间等特权能力；
+  # - 同样保留 AppArmor Unconfined 与 seccomp RuntimeDefault。
   containerSecurityContext:
     appArmorProfile:
       type: Unconfined
@@ -50,22 +86,31 @@ magpie:
       add:
         - ALL
       drop: []
+
+  # Service 配置：作为集群内稳定访问入口；注意 hostNetwork=true 时端口已直接监听宿主机
   service:
     # 服务类型：ClusterIP / NodePort / LoadBalancer
     type: {{ .Values.magpieServiceType | quote }}
-    # 主网关端口（hostNetwork=true 时同时直接监听宿主机 3425）
+    # 主网关服务端口（hostNetwork=true 时容器同时直接监听宿主机 3425）
     port: {{ .Values.magpieServicePort }}
+    # 对应容器内网关端口（MAGPIE_ADDR=0.0.0.0:3425）
     targetPort: {{ .Values.magpieServiceTargetPort }}
-    # NodePort 仅在 type=NodePort/LoadBalancer 时生效
+    # NodePort：仅 type=NodePort/LoadBalancer 且非空时渲染；留空由 Kubernetes 自动分配
     nodePort: {{ .Values.magpieServiceNodePort | quote }}
+    # 服务端口名称（对应 Service ports[].name）
     portName: {{ .Values.magpieServicePortName | quote }}
-    # 容器内监听 0.0.0.0（与 --addr 0.0.0.0:3430 / MAGPIE_ADDR 保持一致）
+    # 是否监听容器所有网卡（需与 args: web --addr 0.0.0.0:3430 及 MAGPIE_ADDR 保持一致）
     listenOnAllInterfaces: true
-    # Web UI 端口
+    # Web UI 服务端口（hostNetwork=true 时直接监听宿主机 3430）
     webPort: {{ .Values.magpieWebPort }}
+    # 对应容器内 Web UI 端口
     webTargetPort: {{ .Values.magpieWebTargetPort }}
+    # Web UI NodePort（仅在 NodePort/LoadBalancer 类型下生效）
     webNodePort: {{ .Values.magpieWebNodePort | quote }}
+    # Web UI 服务端口名称
     webPortName: {{ .Values.magpieWebPortName | quote }}
+
+  # 资源 requests/limits
   resources:
     requests:
       cpu: {{ .Values.magpieRequestsCpu | quote }}
@@ -74,39 +119,68 @@ magpie:
       cpu: {{ .Values.magpieLimitsCpu | quote }}
       memory: {{ .Values.magpieLimitsMemory | quote }}
 
+# ==================== CLIProxyAPI Deployment 配置 ====================
 cliproxyapi:
+  # 副本数（默认 1；多副本需注意 hostNetwork 端口冲突与硬性 Pod 反亲和性）
   replicaCount: {{ .Values.cliproxyapiReplicas }}
+
+  # 敏感环境变量（写入 Secret magpie-cliproxyapi-secret，再以 envFrom 注入容器）
   env:
+    # 部署模式（如 cloud）
     DEPLOY: {{ .Values.cliproxyDeploy | quote }}
+    # 管理 API 密码（禁止明文提交仓库，生产通过 CLIPROXY_MANAGEMENT_PASSWORD 注入）
     MANAGEMENT_PASSWORD: {{ .Values.cliproxyManagementPassword | quote }}
 {{- if .Values.cliproxyPgPassword }}
+    # PostgreSQL 连接 DSN：由 Chart 根据 CLIPROXY_PG_* 字段自动拼装，
+    # 密码自动进行 URL 编码（特殊字符无需手动处理）；未设置密码则不注入，使用本地文件存储
     PGSTORE_DSN: {{ printf "postgresql://%s:%s@%s:%s/%s" (.Values.cliproxyPgUser | urlquery | replace "+" "%20") (.Values.cliproxyPgPassword | urlquery | replace "+" "%20") .Values.cliproxyPgHost (toString .Values.cliproxyPgPort) .Values.cliproxyPgDatabase | quote }}
 {{- end }}
+
+  # 非敏感环境变量
   extraEnv:
+    # HOME 指向 /root，使 CLIProxyAPI 默认认证目录 ~/.cli-proxy-api 解析为 /root/.cli-proxy-api
     HOME: /root
+    # 时区
     TZ: Asia/Shanghai
+    # 可写数据目录（位于 CephFS PVC /data/cliproxyapi，日志写入 /data/cliproxyapi/logs）
     WRITABLE_PATH: /data/cliproxyapi
+    # PostgreSQL 本地缓存/落盘目录（CephFS PVC 下）
     PGSTORE_LOCAL_PATH: /data/cliproxyapi/pgstore
+    # PostgreSQL schema（默认 public）
     PGSTORE_SCHEMA: {{ .Values.cliproxyPgstoreSchema | quote }}
+
+  # CLIProxyAPI 配置文件 config.yaml（由 Chart 渲染到 ConfigMap 并挂载到 /CLIProxyAPI/config.yaml）
+  # 注意：数据库连接 PGSTORE_DSN 通过环境变量注入，不写在该 config.yaml 中
   config: |
+    # 配置版本（v8 布局）
     config-version: 8
+    # 服务监听地址与端口：0.0.0.0 允许 Service/宿主机访问，8317 为默认代理端口
     server:
       host: "0.0.0.0"
       port: 8317
+    # 管理 API：允许远程访问（仍需 MANAGEMENT_PASSWORD 认证）
     management:
       allow-remote: true
+    # OAuth/Token 认证目录（挂载在 CephFS PVC /data/cliproxyapi/auths）
     oauth:
       auth-dir: "/data/cliproxyapi/auths"
+    # 插件目录（挂载在 CephFS PVC /data/cliproxyapi/plugins）
     plugins:
       dir: "/data/cliproxyapi/plugins"
+    # 可观测性配置：默认日志输出到 stdout，不写入文件
     observability:
       logs:
         debug: false
         logging-to-file: false
-  # ⚠️ 直接主机暴露：hostNetwork=true 时 8317 直接监听宿主机，请确认端口未被占用
+
+  # ⚠️ 宿主机直接暴露配置：
+  # hostNetwork=true 时 8317 端口直接监听在宿主机上；请确认端口未被占用并放通防火墙。
+  # hostPID/hostIPC 共享宿主机 PID 与 IPC 命名空间，配合特权容器使用。
   hostNetwork: true
   hostPID: true
   hostIPC: true
+
+  # Pod 安全上下文：root 运行 + AppArmor Unconfined + seccomp RuntimeDefault
   podSecurityContext:
     appArmorProfile:
       type: Unconfined
@@ -116,6 +190,8 @@ cliproxyapi:
     runAsGroup: 0
     fsGroup: 0
     runAsNonRoot: false
+
+  # 容器安全上下文：特权容器 + ALL capabilities + AppArmor Unconfined + seccomp RuntimeDefault
   containerSecurityContext:
     appArmorProfile:
       type: Unconfined
@@ -128,16 +204,23 @@ cliproxyapi:
       add:
         - ALL
       drop: []
+
+  # Service 配置：作为集群内稳定访问入口；hostNetwork=true 时 8317 已直接监听宿主机
   service:
     # 服务类型：ClusterIP / NodePort / LoadBalancer
     type: {{ .Values.cliproxyServiceType | quote }}
-    # CLIProxyAPI 端口（hostNetwork=true 时同时直接监听宿主机 8317）
+    # CLIProxyAPI 服务端口（hostNetwork=true 时容器同时直接监听宿主机 8317）
     port: {{ .Values.cliproxyServicePort }}
+    # 对应容器内代理端口（config.yaml 中 server.port=8317）
     targetPort: {{ .Values.cliproxyServiceTargetPort }}
-    # NodePort 仅在 type=NodePort/LoadBalancer 时生效
+    # NodePort：仅 type=NodePort/LoadBalancer 且非空时渲染；留空由 Kubernetes 自动分配
     nodePort: {{ .Values.cliproxyServiceNodePort | quote }}
+    # 服务端口名称（对应 Service ports[].name）
     portName: {{ .Values.cliproxyServicePortName | quote }}
+    # 是否监听容器所有网卡（与 config.yaml server.host=0.0.0.0 保持一致）
     listenOnAllInterfaces: true
+
+  # 资源 requests/limits
   resources:
     requests:
       cpu: {{ .Values.cliproxyRequestsCpu | quote }}
@@ -146,23 +229,46 @@ cliproxyapi:
       cpu: {{ .Values.cliproxyLimitsCpu | quote }}
       memory: {{ .Values.cliproxyLimitsMemory | quote }}
 
+# ==================== CephFS 持久化配置 ====================
+# 说明：Chart 会创建静态 PV/PVC，并按 cephRootPath 下的子目录分别挂载：
+#   - magpie：      <rootPath>/magpie       -> /config
+#   - cliproxyapi： <rootPath>/cliproxyapi  -> /data/cliproxyapi
+# 部署前请在 CephFS 上预创建对应子目录，并确认已创建 csi 子卷组。
 cephfs:
+  # 是否启用 CephFS 持久化（true=使用静态 PV/PVC；false=使用 emptyDir）
   enabled: true
+  # Ceph 集群 ID（ceph fsid）
   clusterID: {{ .Values.cephClusterID | quote }}
+  # CephFS 文件系统名称（ceph fs ls）
   fsName: {{ .Values.cephFSName | quote }}
+  # CephFS CSI 驱动名称
   csiDriver: {{ .Values.cephCSIDriver | quote }}
+  # CephFS 认证 Secret 名称（用于 PV nodeStageSecretRef）
   secretName: {{ .Values.cephSecretName | quote }}
+  # 是否由 Chart 自动创建 CephFS Secret
   secretCreate: true
+  # Ceph 认证用户 ID（不带 client. 前缀）
   userID: {{ .Values.cephUserID | quote }}
+  # Ceph 认证用户密钥（ceph auth get-key client.<user>）
   userKey: {{ .Values.cephUserKey | quote }}
+  # Ceph admin 用户 ID（兼容 adminID/adminKey 形式）
   adminID: {{ .Values.cephUserID | quote }}
+  # Ceph admin 用户密钥
   adminKey: {{ .Values.cephUserKey | quote }}
+  # CephFS 静态 PV 根路径（需提前在 CephFS 上创建目录及子目录）
   rootPath: {{ .Values.cephRootPath | quote }}
+  # PVC 申请容量（静态 PV 容量需大于等于该值）
   storage: {{ .Values.cephStorage | quote }}
+  # PVC 访问模式：CephFS 多副本/滚动更新需 ReadWriteMany
   accessModes:
     - ReadWriteMany
+  # PV 回收策略：Retain 保留底层 CephFS 数据；Delete 会删除底层数据，请谨慎使用
   reclaimPolicy: {{ .Values.cephReclaimPolicy | quote }}
+  # 卷模式
   volumeMode: Filesystem
+  # 静态卷标记（ceph-csi 要求）
   staticVolume: "true"
+  # magpie 挂载子路径（<rootPath>/magpie -> /config）
   magpieSubPath: magpie
+  # cliproxyapi 挂载子路径（<rootPath>/cliproxyapi -> /data/cliproxyapi）
   cliproxyapiSubPath: cliproxyapi
