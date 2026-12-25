@@ -26,9 +26,21 @@ magpie:
     # magpie 实例名称
     MAGPIE_NAME: {{ .Values.magpieName | quote }}
   service:
-    type: ClusterIP
-    gatewayPort: 3425
-    webPort: 3430
+    # 服务类型：ClusterIP / NodePort / LoadBalancer
+    type: {{ .Values.magpieServiceType | quote }}
+    # 主网关端口（hostNetwork=true 时同时直接监听宿主机 3425）
+    port: {{ .Values.magpieServicePort }}
+    targetPort: {{ .Values.magpieServiceTargetPort }}
+    # NodePort 仅在 type=NodePort/LoadBalancer 时生效
+    nodePort: {{ .Values.magpieServiceNodePort | quote }}
+    portName: {{ .Values.magpieServicePortName | quote }}
+    # 容器内监听 0.0.0.0（与 --addr 0.0.0.0:3430 / MAGPIE_ADDR 保持一致）
+    listenOnAllInterfaces: true
+    # Web UI 端口
+    webPort: {{ .Values.magpieWebPort }}
+    webTargetPort: {{ .Values.magpieWebTargetPort }}
+    webNodePort: {{ .Values.magpieWebNodePort | quote }}
+    webPortName: {{ .Values.magpieWebPortName | quote }}
   resources:
     requests:
       cpu: {{ .Values.magpieRequestsCpu | quote }}
@@ -67,8 +79,15 @@ cliproxyapi:
         debug: false
         logging-to-file: false
   service:
-    type: ClusterIP
-    port: 8317
+    # 服务类型：ClusterIP / NodePort / LoadBalancer
+    type: {{ .Values.cliproxyServiceType | quote }}
+    # CLIProxyAPI 端口（hostNetwork=true 时同时直接监听宿主机 8317）
+    port: {{ .Values.cliproxyServicePort }}
+    targetPort: {{ .Values.cliproxyServiceTargetPort }}
+    # NodePort 仅在 type=NodePort/LoadBalancer 时生效
+    nodePort: {{ .Values.cliproxyServiceNodePort | quote }}
+    portName: {{ .Values.cliproxyServicePortName | quote }}
+    listenOnAllInterfaces: true
   resources:
     requests:
       cpu: {{ .Values.cliproxyRequestsCpu | quote }}

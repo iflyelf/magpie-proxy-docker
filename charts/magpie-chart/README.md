@@ -14,6 +14,7 @@
 - ✅ **镜像接入**：默认华为云 SWR 镜像，支持 `MAGPIE_IMAGE_PULL_SECRET` 注入私有库拉取密钥
 - ✅ **滚动更新**：两个 Deployment 均使用 `RollingUpdate`（`maxUnavailable: 0`、`maxSurge: 1`）
 - ✅ **调度策略**：硬性节点亲和性（Linux + 可配置标签）+ 多副本 Pod 硬反亲和性
+- ✅ **直接主机暴露**：默认 `hostNetwork: true`、`hostPID: true`、`hostIPC: true`、特权容器（`privileged: true` + `capabilities.add: [ALL]`），端口 `3425/3430/8317` 直接监听宿主机；Service 作为集群内稳定访问入口，支持 `port/targetPort/nodePort/portName/listenOnAllInterfaces` 配置
 - ✅ **安装不等待镜像下载**：Helmfile release 设置 `wait: false`
 - ✅ **自动清理**：`helmfile destroy/delete` 强制清理 PVC / PV / VolumeAttachment / 命名空间
 - ✅ **生命周期 Hook**：`prepare` 修正旧资源 Helm 归属；`presync` 等待 Terminating 命名空间（最多 300 秒）
@@ -62,6 +63,41 @@ helmfile -f helmfile.yaml.gotmpl -e prod diff
 helmfile -f helmfile.yaml.gotmpl -e prod sync
 ```
 
+## 直接主机暴露端口说明
+
+为兼容 magpie / CLIProxyAPI 的宿主机特权运行方式，Chart 默认：
+
+```yaml
+hostNetwork: true   # 直接使用宿主机网络，3425/3430/8317 端口直接监听宿主机
+hostPID: true       # 共享宿主机进程命名空间
+hostIPC: true       # 共享宿主机 IPC 命名空间
+```
+
+并且 Pod/容器安全上下文为：
+
+```yaml
+securityContext:
+  runAsUser: 0
+  runAsGroup: 0
+  fsGroup: 0
+  runAsNonRoot: false
+containerSecurityContext:
+  allowPrivilegeEscalation: true
+  privileged: true
+  runAsUser: 0
+  capabilities:
+    add: [ALL]
+    drop: []
+```
+
+> ⚠️ 直接主机暴露注意事项：
+> - 部署前确认目标节点 `3425`、`3430`、`8317` 端口未被占用，否则 Pod 启动会失败；
+> - 多副本时请确保不同节点端口不冲突，且硬性 Pod 反亲和性要求有足够多的节点；
+> - 需要放通宿主机防火墙/安全组，避免端口暴露到不可信网络；
+> - 仍保留 `appArmorProfile.type: Unconfined` 与 `seccompProfile.type: RuntimeDefault`。
+
+Service 默认 `type: ClusterIP`，可分别通过 `MAGPIE_SERVICE_TYPE`、`CLIPROXY_SERVICE_TYPE` 修改；`nodePort` 仅在 `NodePort`/`LoadBalancer` 类型下渲染生效。
+
 ## CephFS 配置
 
 `values/_base.yaml.gotmpl` 中配置（均支持环境变量覆盖）：
@@ -102,6 +138,12 @@ Chart 会创建：
 | `MAGPIE_REPLICAS` | magpie 副本数 | `1` |
 | `CLIPROXY_REPLICAS` | cliproxyapi 副本数 | `1` |
 | `MAGPIE_NODE_LABEL_KEY` / `MAGPIE_NODE_LABEL_VALUE` | 硬性节点亲和标签 | `application/magpie` / `true` |
+| `MAGPIE_SERVICE_TYPE` | magpie Service 类型 | `ClusterIP` |
+| `MAGPIE_SERVICE_PORT` / `MAGPIE_SERVICE_TARGET_PORT` / `MAGPIE_SERVICE_NODE_PORT` | magpie Service 端口/目标端口/NodePort | `3425` / `3425` / 空 |
+| `MAGPIE_SERVICE_PORT_NAME` | magpie 主端口名称 | `gateway` |
+| `MAGPIE_WEB_PORT` / `MAGPIE_WEB_TARGET_PORT` / `MAGPIE_WEB_NODE_PORT` / `MAGPIE_WEB_PORT_NAME` | magpie Web 端口配置 | `3430` / `3430` / 空 / `web` |
+| `CLIPROXY_SERVICE_TYPE` | CLIProxyAPI Service 类型 | `ClusterIP` |
+| `CLIPROXY_SERVICE_PORT` / `CLIPROXY_SERVICE_TARGET_PORT` / `CLIPROXY_SERVICE_NODE_PORT` / `CLIPROXY_SERVICE_PORT_NAME` | CLIProxyAPI Service 端口配置 | `8317` / `8317` / 空 / `http` |
 | `MAGPIE_ADDR` | 网关监听地址（容器内需 `0.0.0.0`） | `0.0.0.0:3425` |
 | `MAGPIE_PUBLIC_URL` | 其他机器访问网关使用的公开地址 | 空（自动使用请求地址） |
 | `MAGPIE_WEB_KEY` | magpie Web UI 固定密钥（经 Secret 注入） | `change-me`（生产必须覆盖） |

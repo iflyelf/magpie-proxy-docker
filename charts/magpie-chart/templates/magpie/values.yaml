@@ -33,12 +33,25 @@ magpie:
     # 说明：MAGPIE_WEB_KEY 不入此明文 env 列表，由 Secret magpie-secret 注入
   service:
     type: ClusterIP
-    gatewayPort: 3425
+    # 主网关端口（hostNetwork=true 时容器直接监听宿主机 3425）
+    port: 3425
+    targetPort: 3425
+    # NodePort 仅在 type=NodePort/LoadBalancer 时生效
+    nodePort: ""
+    portName: gateway
+    listenOnAllInterfaces: true
+    # Web UI 端口（hostNetwork=true 时直接监听宿主机 3430）
     webPort: 3430
+    webTargetPort: 3430
+    webNodePort: ""
+    webPortName: web
   resources: {}
-  hostNetwork: false
-  hostPID: false
-  hostIPC: false
+  # ⚠️ 直接使用宿主机网络/进程/IPC 命名空间：
+  # hostNetwork=true 时容器端口（3425/3430）直接监听宿主机端口，
+  # 请确认节点端口未被占用并配置好宿主机防火墙；Service 仅提供集群内访问入口。
+  hostNetwork: true
+  hostPID: true
+  hostIPC: true
   podSecurityContext:
     appArmorProfile:
       type: Unconfined
@@ -94,9 +107,18 @@ cliproxyapi:
         logging-to-file: false
   service:
     type: ClusterIP
+    # CLIProxyAPI 端口（hostNetwork=true 时容器直接监听宿主机 8317）
     port: 8317
+    targetPort: 8317
+    # NodePort 仅在 type=NodePort/LoadBalancer 时生效
+    nodePort: ""
+    portName: http
+    listenOnAllInterfaces: true
   resources: {}
-  hostNetwork: false
+  # ⚠️ 直接使用宿主机网络/进程/IPC 命名空间：
+  # hostNetwork=true 时 8317 端口直接监听宿主机端口，
+  # 请确认节点端口未被占用并配置好宿主机防火墙；Service 仅提供集群内访问入口。
+  hostNetwork: true
   hostPID: true
   hostIPC: true
   podSecurityContext:

@@ -14,11 +14,19 @@ spec:
     app.kubernetes.io/instance: {{ .Release.Name | quote }}
     app.kubernetes.io/component: magpie
   ports:
-    - name: gateway
-      port: {{ .Values.magpie.service.gatewayPort }}
-      targetPort: gateway
+    # hostNetwork=true 时 3425 端口会直接监听在宿主机
+    - name: {{ .Values.magpie.service.portName | quote }}
+      port: {{ .Values.magpie.service.port }}
+      targetPort: {{ .Values.magpie.service.targetPort }}
       protocol: TCP
-    - name: web
+      {{- if and (or (eq .Values.magpie.service.type "NodePort") (eq .Values.magpie.service.type "LoadBalancer")) .Values.magpie.service.nodePort }}
+      nodePort: {{ .Values.magpie.service.nodePort }}
+      {{- end }}
+    # hostNetwork=true 时 3430 端口会直接监听在宿主机
+    - name: {{ .Values.magpie.service.webPortName | quote }}
       port: {{ .Values.magpie.service.webPort }}
-      targetPort: web
+      targetPort: {{ .Values.magpie.service.webTargetPort }}
       protocol: TCP
+      {{- if and (or (eq .Values.magpie.service.type "NodePort") (eq .Values.magpie.service.type "LoadBalancer")) .Values.magpie.service.webNodePort }}
+      nodePort: {{ .Values.magpie.service.webNodePort }}
+      {{- end }}

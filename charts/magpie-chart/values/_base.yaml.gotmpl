@@ -24,6 +24,24 @@ cliproxyapiReplicas: {{ env "CLIPROXY_REPLICAS" | default "1" }}
 nodeLabelKey: '{{ env "MAGPIE_NODE_LABEL_KEY" | default "application/magpie" }}'
 nodeLabelValue: '{{ env "MAGPIE_NODE_LABEL_VALUE" | default "true" }}'
 
+# ==================== 服务配置 ====================
+# 注意：hostNetwork=true 时 Pod 直接使用宿主机网络，容器端口会直接监听在宿主机上；
+# Service 仅作为集群内稳定访问入口（ClusterIP/NodePort/LoadBalancer 可配置）。
+magpieServiceType: '{{ env "MAGPIE_SERVICE_TYPE" | default "ClusterIP" }}'
+magpieServicePort: {{ env "MAGPIE_SERVICE_PORT" | default "3425" }}
+magpieServiceTargetPort: {{ env "MAGPIE_SERVICE_TARGET_PORT" | default "3425" }}
+magpieServiceNodePort: '{{ env "MAGPIE_SERVICE_NODE_PORT" | default "" }}'
+magpieServicePortName: '{{ env "MAGPIE_SERVICE_PORT_NAME" | default "gateway" }}'
+magpieWebPort: {{ env "MAGPIE_WEB_PORT" | default "3430" }}
+magpieWebTargetPort: {{ env "MAGPIE_WEB_TARGET_PORT" | default "3430" }}
+magpieWebNodePort: '{{ env "MAGPIE_WEB_NODE_PORT" | default "" }}'
+magpieWebPortName: '{{ env "MAGPIE_WEB_PORT_NAME" | default "web" }}'
+cliproxyServiceType: '{{ env "CLIPROXY_SERVICE_TYPE" | default "ClusterIP" }}'
+cliproxyServicePort: {{ env "CLIPROXY_SERVICE_PORT" | default "8317" }}
+cliproxyServiceTargetPort: {{ env "CLIPROXY_SERVICE_TARGET_PORT" | default "8317" }}
+cliproxyServiceNodePort: '{{ env "CLIPROXY_SERVICE_NODE_PORT" | default "" }}'
+cliproxyServicePortName: '{{ env "CLIPROXY_SERVICE_PORT_NAME" | default "http" }}'
+
 # ==================== magpie 配置 ====================
 # 网关监听地址（容器内必须 0.0.0.0 才能通过 Kubernetes Service/节点访问）
 magpieAddr: '{{ env "MAGPIE_ADDR" | default "0.0.0.0:3425" }}'

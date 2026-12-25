@@ -14,7 +14,11 @@ spec:
     app.kubernetes.io/instance: {{ .Release.Name | quote }}
     app.kubernetes.io/component: cliproxyapi
   ports:
-    - name: http
+    # hostNetwork=true 时 8317 端口会直接监听在宿主机
+    - name: {{ .Values.cliproxyapi.service.portName | quote }}
       port: {{ .Values.cliproxyapi.service.port }}
-      targetPort: http
+      targetPort: {{ .Values.cliproxyapi.service.targetPort }}
       protocol: TCP
+      {{- if and (or (eq .Values.cliproxyapi.service.type "NodePort") (eq .Values.cliproxyapi.service.type "LoadBalancer")) .Values.cliproxyapi.service.nodePort }}
+      nodePort: {{ .Values.cliproxyapi.service.nodePort }}
+      {{- end }}
