@@ -29,6 +29,7 @@ image:
 # 同时配置硬性 Pod 反亲和性（按 kubernetes.io/hostname 分散多副本）。
 # 示例：kubectl label node <node-name> application/magpie=true
 nodeLabelKey: {{ .Values.nodeLabelKey | quote }}
+# 硬性节点亲和标签值
 nodeLabelValue: {{ .Values.nodeLabelValue | quote }}
 
 # ==================== magpie Deployment 配置 ====================
