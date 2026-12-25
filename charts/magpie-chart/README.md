@@ -102,7 +102,10 @@ Chart 会创建：
 | `MAGPIE_REPLICAS` | magpie 副本数 | `1` |
 | `CLIPROXY_REPLICAS` | cliproxyapi 副本数 | `1` |
 | `MAGPIE_NODE_LABEL_KEY` / `MAGPIE_NODE_LABEL_VALUE` | 硬性节点亲和标签 | `application/magpie` / `true` |
-| `MAGPIE_WEB_KEY` | magpie Web UI 固定密钥 | `change-me`（生产必须覆盖） |
+| `MAGPIE_ADDR` | 网关监听地址（容器内需 `0.0.0.0`） | `0.0.0.0:3425` |
+| `MAGPIE_PUBLIC_URL` | 其他机器访问网关使用的公开地址 | 空（自动使用请求地址） |
+| `MAGPIE_WEB_KEY` | magpie Web UI 固定密钥（经 Secret 注入） | `change-me`（生产必须覆盖） |
+| `MAGPIE_NAME` | magpie 实例名称（多实例/日志展示区分） | `magpie` |
 | `CLIPROXY_MANAGEMENT_PASSWORD` | CLIProxyAPI 管理密码 | `change-me`（生产必须覆盖） |
 | `CLIPROXY_PG_HOST` / `CLIPROXY_PG_PORT` | PostgreSQL 主机/端口 | `10.0.51.88` / `6000` |
 | `CLIPROXY_PG_DATABASE` / `CLIPROXY_PG_USER` | PostgreSQL 库名/用户 | `cliproxyapi` / `iflyelf` |

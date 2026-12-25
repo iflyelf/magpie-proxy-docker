@@ -45,13 +45,17 @@ spec:
           args:
 {{- toYaml .Values.magpie.args | nindent 12 }}
           env:
+            # 网关监听地址 / 公开地址 / 实例名称 / 时区
 {{- range $key, $value := .Values.magpie.env }}
             - name: {{ $key }}
               value: {{ $value | toString | quote }}
 {{- end }}
-          envFrom:
-            - secretRef:
-                name: {{ printf "%s-secret" (include "magpie.fullname" .) | quote }}
+            # Web UI 固定密钥（敏感，来自 Secret）
+            - name: MAGPIE_WEB_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ printf "%s-secret" (include "magpie.fullname" .) | quote }}
+                  key: MAGPIE_WEB_KEY
           ports:
             - name: gateway
               containerPort: 3425

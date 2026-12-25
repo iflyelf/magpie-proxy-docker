@@ -40,8 +40,14 @@ services:
     # 环境变量
     environment:
       TZ: Asia/Shanghai
-      MAGPIE_ADDR: 0.0.0.0:3425
+      # 网关监听地址（容器内必须 0.0.0.0）
+      MAGPIE_ADDR: ${MAGPIE_ADDR:-0.0.0.0:3425}
+      # 其他机器访问网关使用的公开地址，留空自动使用请求地址
+      MAGPIE_PUBLIC_URL: ${MAGPIE_PUBLIC_URL:-}
+      # Web UI 固定密钥（敏感，不要写死真实值）
       MAGPIE_WEB_KEY: ${MAGPIE_WEB_KEY:-change-me}
+      # magpie 实例名称
+      MAGPIE_NAME: ${MAGPIE_NAME:-magpie}
     # 配置容器连接的网络
     network_mode: "host"
     # 指定容器的 ulimits 限制值

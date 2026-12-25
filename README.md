@@ -221,6 +221,7 @@ npm / npx 缓存位于 `/config/home/.npm`，uv 缓存与自动下载的 Python 
 | `MAGPIE_ADDR` | `0.0.0.0:3425` | 网关监听地址（容器内必须 `0.0.0.0` 才能被宿主机访问） |
 | `MAGPIE_WEB_KEY` | 随机 | 浏览器 UI 固定密钥（16 位以上），设置后重启仍有效 |
 | `MAGPIE_PUBLIC_URL` | 空 | 其他机器访问网关使用的地址，如 `http://192.168.1.20:3425` |
+| `MAGPIE_NAME` | `magpie` | magpie 实例名称（多实例/日志展示区分） |
 | `MAGPIE_ALLOW_IPS` | 空 | 仅允许这些 IP / CIDR 访问网关与 UI，逗号分隔 |
 | `MAGPIE_TLS_CERT` / `MAGPIE_TLS_KEY` | 空 | 网关与 UI 的 TLS 证书 / 私钥路径（挂载进容器） |
 | `NPM_CONFIG_REGISTRY` | `https://registry.npmmirror.com` | `npx` / `npm` 默认源，海外可覆盖为官方源 |

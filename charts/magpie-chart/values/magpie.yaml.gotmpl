@@ -19,7 +19,12 @@ magpie:
   webKey: {{ .Values.magpieWebKey | quote }}
   env:
     TZ: Asia/Shanghai
-    MAGPIE_ADDR: 0.0.0.0:3425
+    # 网关监听地址（容器内必须 0.0.0.0）
+    MAGPIE_ADDR: {{ .Values.magpieAddr | quote }}
+    # 其他机器访问网关使用的公开地址，留空自动使用请求地址
+    MAGPIE_PUBLIC_URL: {{ .Values.magpiePublicUrl | quote }}
+    # magpie 实例名称
+    MAGPIE_NAME: {{ .Values.magpieName | quote }}
   service:
     type: ClusterIP
     gatewayPort: 3425

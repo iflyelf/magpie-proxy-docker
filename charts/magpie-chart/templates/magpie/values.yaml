@@ -19,10 +19,18 @@ magpie:
     - --addr
     - 0.0.0.0:3430
     - --no-open
+  # Web UI 固定密钥（敏感配置，写入 Secret magpie-secret，以 MAGPIE_WEB_KEY 环境变量注入）
   webKey: "change-me"
   env:
+    # 时区
     TZ: Asia/Shanghai
+    # 网关监听地址（容器内必须 0.0.0.0:3425 才能通过 Service/节点访问）
     MAGPIE_ADDR: 0.0.0.0:3425
+    # 其他机器访问网关使用的公开地址，如 http://192.168.1.20:3425；留空则自动使用请求地址
+    MAGPIE_PUBLIC_URL: ""
+    # magpie 实例名称（多实例/日志展示区分）
+    MAGPIE_NAME: "magpie"
+    # 说明：MAGPIE_WEB_KEY 不入此明文 env 列表，由 Secret magpie-secret 注入
   service:
     type: ClusterIP
     gatewayPort: 3425
