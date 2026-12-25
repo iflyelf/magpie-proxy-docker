@@ -5,7 +5,7 @@ image:
   registry: swr.cn-east-3.myhuaweicloud.com/iflyelf
   repository: magpie
   tag: latest
-  pullPolicy: IfNotPresent
+  pullPolicy: Always
   pullSecrets: []
 
 # 调度：硬性节点亲和性（Linux + 自定义标签）与硬性 Pod 反亲和性
@@ -62,13 +62,13 @@ cliproxyapi:
   env:
     DEPLOY: cloud
     MANAGEMENT_PASSWORD: "change-me"
-    PGSTORE_DSN: ""
   # 非敏感环境变量
   extraEnv:
     HOME: /root
     TZ: Asia/Shanghai
     WRITABLE_PATH: /data/cliproxyapi
     PGSTORE_LOCAL_PATH: /data/cliproxyapi/pgstore
+    PGSTORE_SCHEMA: public
   config: |
     config-version: 8
     server:

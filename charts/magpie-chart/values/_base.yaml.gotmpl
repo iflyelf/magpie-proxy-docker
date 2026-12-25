@@ -14,7 +14,7 @@ chartVersion: '{{ env "MAGPIE_CHART_VERSION" | default "1.0.0" }}'
 imageRegistry: '{{ env "MAGPIE_IMAGE_REGISTRY" | default "swr.cn-east-3.myhuaweicloud.com/iflyelf" }}'
 imageRepository: '{{ env "MAGPIE_IMAGE_REPOSITORY" | default "magpie" }}'
 imageTag: '{{ env "MAGPIE_IMAGE_TAG" | default "latest" }}'
-imagePullPolicy: '{{ env "MAGPIE_IMAGE_PULL_POLICY" | default "IfNotPresent" }}'
+imagePullPolicy: '{{ env "MAGPIE_IMAGE_PULL_POLICY" | default "Always" }}'
 # SWR/私有库拉取密钥名称（留空则不注入 imagePullSecrets）
 imagePullSecret: '{{ env "MAGPIE_IMAGE_PULL_SECRET" | default "" }}'
 
@@ -30,7 +30,19 @@ magpieWebKey: '{{ env "MAGPIE_WEB_KEY" | default "change-me" }}'
 # ==================== CLIProxyAPI 配置 ====================
 cliproxyDeploy: '{{ env "CLIPROXY_DEPLOY" | default "cloud" }}'
 cliproxyManagementPassword: '{{ env "CLIPROXY_MANAGEMENT_PASSWORD" | default "change-me" }}'
+
+# ==================== CLIProxyAPI PostgreSQL 配置 ====================
+# CLIProxyAPI 的数据库连接通过环境变量 PGSTORE_DSN 注入（不是 config.yaml 字段）。
+# 方式一：直接提供完整 DSN（优先级最高）
 cliproxyPgstoreDsn: '{{ env "CLIPROXY_PGSTORE_DSN" | default "" }}'
+# 方式二：分别配置主机/端口/库/用户/密码，由 Chart 自动拼装 PGSTORE_DSN
+cliproxyPgHost: '{{ env "CLIPROXY_PG_HOST" | default "10.0.51.88" }}'
+cliproxyPgPort: {{ env "CLIPROXY_PG_PORT" | default "6000" }}
+cliproxyPgDatabase: '{{ env "CLIPROXY_PG_DATABASE" | default "cliproxyapi" }}'
+cliproxyPgUser: '{{ env "CLIPROXY_PG_USER" | default "iflyelf" }}'
+# 密码禁止写入仓库，必须通过环境变量 CLIPROXY_PG_PASSWORD 注入（特殊字符请 URL 编码）
+cliproxyPgPassword: '{{ env "CLIPROXY_PG_PASSWORD" | default "" }}'
+cliproxyPgstoreSchema: '{{ env "CLIPROXY_PGSTORE_SCHEMA" | default "public" }}'
 
 # ==================== CephFS 配置 ====================
 cephClusterID: '{{ env "CEPH_CLUSTER_ID" | default "060bc41a-948d-11f1-bac1-0da08ea37022" }}'

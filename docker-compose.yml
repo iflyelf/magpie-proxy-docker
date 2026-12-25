@@ -10,6 +10,7 @@ services:
     container_name: magpie
     # 指定为镜像名称或镜像ID
     image: iflyelf/magpie:latest
+    pull_policy: always
     # 国内推荐改用华为云 SWR:
     # image: swr.cn-east-3.myhuaweicloud.com/iflyelf/magpie:latest
     # 覆盖容器启动后默认执行的命令
@@ -60,6 +61,7 @@ services:
     container_name: cliproxyapi
     # 使用本仓库整合编译的 magpie + CLIProxyAPI 镜像
     image: iflyelf/magpie:latest
+    pull_policy: always
     # 国内推荐改用华为云 SWR:
     # image: swr.cn-east-3.myhuaweicloud.com/iflyelf/magpie:latest
     # 覆盖镜像默认 entrypoint（默认运行 magpie），改为运行 CLIProxyAPI
@@ -100,6 +102,7 @@ services:
     environment:
       DEPLOY: cloud
       MANAGEMENT_PASSWORD: ${CLIPROXY_MANAGEMENT_PASSWORD:-change-me}
+      # CLIProxyAPI 数据库连接通过 PGSTORE_DSN 环境变量注入（不要写明文密码）
       PGSTORE_DSN: ${CLIPROXY_PGSTORE_DSN:-}
       # 镜像默认 HOME=/config/home，CLIProxyAPI 使用 /root/.cli-proxy-api 作为认证目录
       HOME: /root

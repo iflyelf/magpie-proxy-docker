@@ -37,12 +37,17 @@ cliproxyapi:
   env:
     DEPLOY: {{ .Values.cliproxyDeploy | quote }}
     MANAGEMENT_PASSWORD: {{ .Values.cliproxyManagementPassword | quote }}
+{{- if .Values.cliproxyPgstoreDsn }}
     PGSTORE_DSN: {{ .Values.cliproxyPgstoreDsn | quote }}
+{{- else if .Values.cliproxyPgPassword }}
+    PGSTORE_DSN: {{ printf "postgresql://%s:%s@%s:%s/%s" .Values.cliproxyPgUser .Values.cliproxyPgPassword .Values.cliproxyPgHost (toString .Values.cliproxyPgPort) .Values.cliproxyPgDatabase | quote }}
+{{- end }}
   extraEnv:
     HOME: /root
     TZ: Asia/Shanghai
     WRITABLE_PATH: /data/cliproxyapi
     PGSTORE_LOCAL_PATH: /data/cliproxyapi/pgstore
+    PGSTORE_SCHEMA: {{ .Values.cliproxyPgstoreSchema | quote }}
   config: |
     config-version: 8
     server:

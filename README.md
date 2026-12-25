@@ -235,10 +235,14 @@ npm / npx 缓存位于 `/config/home/.npm`，uv 缓存与自动下载的 Python 
 | --- | --- | --- |
 | `DEPLOY` | `cloud` | 部署模式 |
 | `MANAGEMENT_PASSWORD` | 无（请通过环境变量注入） | 管理 API 密码 |
-| `PGSTORE_DSN` | 空 | PostgreSQL 存储 DSN，留空使用本地文件存储 |
+| `PGSTORE_DSN` | 空 | PostgreSQL 存储 DSN（通过 Chart 环境变量注入，不在 config.yaml 中），留空使用本地文件存储 |
 | `HOME` | `/root`（CLIProxyAPI 服务） | 认证目录 `~/.cli-proxy-api` 解析基准 |
 | `WRITABLE_PATH` | `/data/cliproxyapi`（Chart） | CLIProxyAPI 可写数据目录 |
 | `PGSTORE_LOCAL_PATH` | `/data/cliproxyapi/pgstore`（Chart） | PostgreSQL 本地缓存目录 |
+| `PGSTORE_SCHEMA` | `public`（Chart） | PostgreSQL schema |
+| `CLIPROXY_PG_HOST` / `CLIPROXY_PG_PORT` | `10.0.51.88` / `6000`（Chart） | 未设置 `CLIPROXY_PGSTORE_DSN` 时用于自动拼装 DSN |
+| `CLIPROXY_PG_DATABASE` / `CLIPROXY_PG_USER` | `cliproxyapi` / `iflyelf`（Chart） | 未设置 `CLIPROXY_PGSTORE_DSN` 时用于自动拼装 DSN |
+| `CLIPROXY_PG_PASSWORD` | 空（Chart，禁止入库） | 未设置 `CLIPROXY_PGSTORE_DSN` 时用于自动拼装 DSN（URL 编码） |
 
 > ⚠️ 请勿将 `MANAGEMENT_PASSWORD`、`PGSTORE_DSN` 中的真实密码写入 `docker-compose.yml`、Chart values 或提交到 Git 仓库。
 
