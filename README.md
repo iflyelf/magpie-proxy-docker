@@ -1,11 +1,12 @@
-# magpie-docker
+# magpie-proxy-docker
 
-[magpie](https://github.com/yetone/magpie) 的 Docker 镜像。magpie 是一个本地 AI Agent 模型网关：
+`magpie + CLIProxyAPI` 统一 AI Agent 模型网关镜像。magpie 是一个本地 AI Agent 模型网关：
 把 Claude Code、Codex、Gemini CLI、OpenCode、Cursor 等 Agent 的模型统一到一处，支持多供应商、
-多账号轮换、路由分组、订阅登录与隐私脱敏。
+多账号轮换、路由分组、订阅登录与隐私脱敏；镜像同时编译内置 **CLIProxyAPI**，提供
+OpenAI/Gemini/Claude/Codex/Grok 兼容代理接口。
 
-- 上游项目：<https://github.com/yetone/magpie>
-- 本仓库：<https://github.com/iflyelf/magpie-docker>
+- 上游项目：<https://github.com/yetone/magpie>、<https://github.com/router-for-me/CLIProxyAPI>
+- 本仓库：<https://github.com/iflyelf/magpie-proxy-docker>
 - 镜像地址：
   - Docker Hub：`iflyelf/magpie`
   - 华为云 SWR（国内推荐）：`swr.cn-east-3.myhuaweicloud.com/iflyelf/magpie`
@@ -17,6 +18,7 @@
   - 构建阶段：`iflyelf/ubuntu:latest`（预装 Go / Node / Python / 完整工具链），无需重复安装庞大依赖，构建更快更稳
   - 运行阶段：`iflyelf/ubuntu:lite`，仅拷贝编译产物，体积更小
   - 通过 `CGO_ENABLED=0` 交叉编译，多架构构建不依赖 QEMU 跑 Go 编译器
+- **整合编译 CLIProxyAPI**：同一镜像内置 `/CLIProxyAPI/CLIProxyAPI` 与 `magpie` 二进制，`docker-compose.yml` 同时提供 `magpie` 和 `cliproxyapi` 两个服务
 - **默认 root 启动**，可直接配合以下 Docker 特权配置使用：
 
   ```yaml
@@ -52,8 +54,23 @@ docker compose up -d
 docker logs -f magpie
 ```
 
-仓库根目录已提供 [`docker-compose.yml`](./docker-compose.yml)，其中包含 `pid: host`、
-`ipc: host`、`privileged: true` 与 `user: "0:0"`。
+仓库根目录已提供 [`docker-compose.yml`](./docker-compose.yml)，其中包含 `magpie` 与
+`cliproxyapi` 两个服务；CLIProxyAPI 服务复用同一镜像，通过覆盖 entrypoint 启动
+`/CLIProxyAPI/CLIProxyAPI`。
+
+CLIProxyAPI 的敏感配置不写入仓库，请通过环境变量注入：
+
+```bash
+export CLIPROXY_MANAGEMENT_PASSWORD='<管理密码>'
+export CLIPROXY_PGSTORE_DSN='postgresql://<user>:<url-encoded-password>@10.0.51.88:6000/cliproxyapi'
+docker compose up -d
+```
+
+CLIProxyAPI 默认使用以下宿主机挂载路径（位于仓库根目录，已在 `.gitignore` 中忽略）：
+
+- `./config.yaml` → `/CLIProxyAPI/config.yaml`
+- `./auths` → `/root/.cli-proxy-api`
+- `./logs` → `/CLIProxyAPI/logs`
 
 打开浏览器 UI：
 
@@ -173,8 +190,9 @@ npm / npx 与 uv 的缓存都写入 `/config`，重启或换镜像后仍然复�
 
 | 端口 | 用途 |
 | --- | --- |
-| `3425` | 网关：OpenAI / Anthropic / Gemini 兼容接口，Agent 调用 |
-| `3430` | 浏览器 UI（`magpie web`） |
+| `3425` | magpie 网关：OpenAI / Anthropic / Gemini 兼容接口，Agent 调用 |
+| `3430` | magpie 浏览器 UI（`magpie web`） |
+| `8317` | CLIProxyAPI 兼容代理接口（默认配置端口） |
 
 ## 数据卷
 
@@ -184,6 +202,9 @@ npm / npx 与 uv 的缓存都写入 `/config`，重启或换镜像后仍然复�
 | `/config/home` | 容器内 `HOME`：订阅登录态（`~/.codex`、`~/.claude` 等）与厂商 CLI |
 | `/config/cache` | 模型目录、插件运行时 Bun、`magpie claude-code install` 下载的 Claude Code |
 | `/config/data`、`/config/state` | magpie 其余数据 |
+| `/CLIProxyAPI/config.yaml` | CLIProxyAPI 配置文件 |
+| `/root/.cli-proxy-api` | CLIProxyAPI 认证/Token 目录 |
+| `/CLIProxyAPI/logs` | CLIProxyAPI 日志目录 |
 
 挂载宿主机目录时容器以 root 写入，无需再 `chown 65532`。
 
@@ -207,6 +228,19 @@ npm / npx 缓存位于 `/config/home/.npm`，uv 缓存与自动下载的 Python 
 | `UV_PYTHON_INSTALL_MIRROR` | `ghproxy` 加速 | uv 自动下载 Python 时的镜像，置空使用官方源 |
 | `UV_PYPY_INSTALL_MIRROR` | `ghproxy` 加速 | uv 自动下载 PyPy 时的镜像，置空使用官方源 |
 | `HOME` / `XDG_*` | `/config/...` | 镜像已设置，将全部状态收敛到 `/config`，不建议修改 |
+
+### CLIProxyAPI 环境变量
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `DEPLOY` | `cloud` | 部署模式 |
+| `MANAGEMENT_PASSWORD` | 无（请通过环境变量注入） | 管理 API 密码 |
+| `PGSTORE_DSN` | 空 | PostgreSQL 存储 DSN，留空使用本地文件存储 |
+| `HOME` | `/root`（CLIProxyAPI 服务） | 认证目录 `~/.cli-proxy-api` 解析基准 |
+| `WRITABLE_PATH` | `/data/cliproxyapi`（Chart） | CLIProxyAPI 可写数据目录 |
+| `PGSTORE_LOCAL_PATH` | `/data/cliproxyapi/pgstore`（Chart） | PostgreSQL 本地缓存目录 |
+
+> ⚠️ 请勿将 `MANAGEMENT_PASSWORD`、`PGSTORE_DSN` 中的真实密码写入 `docker-compose.yml`、Chart values 或提交到 Git 仓库。
 
 ## 特权模式说明
 
@@ -265,8 +299,13 @@ docker build \
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |
 | `MAGPIE_REPO` | `https://github.com/yetone/magpie.git` | 上游仓库地址（可换镜像源） |
-| `MAGPIE_REF` | `main` | 上游 branch / tag / commit |
-| `VERSION` | `dev` | 写入二进制的版本号（`-X main.version`） |
+| `MAGPIE_REF` | `main` | magpie 上游 branch / tag / commit |
+| `VERSION` | `dev` | 写入 magpie 二进制的版本号（`-X main.version`） |
+| `CLIPROXY_REPO` | `https://github.com/router-for-me/CLIProxyAPI.git` | CLIProxyAPI 上游仓库地址 |
+| `CLIPROXY_REF` | `main` | CLIProxyAPI 上游 branch / tag / commit |
+| `CLIPROXY_VERSION` | `dev` | 写入 CLIProxyAPI 二进制的版本号 |
+| `CLIPROXY_COMMIT` | `none` | 写入 CLIProxyAPI 二进制的 commit |
+| `BUILD_DATE` | `unknown` | CLIProxyAPI 构建时间 |
 | `GOPROXY` | `https://goproxy.cn,direct` | Go 模块代理 |
 | `NVM_INSTALL_URL` | `gh-proxy` 加速的 nvm `install.sh` | nvm 安装脚本地址，失败回退官方 raw |
 | `NVM_GIT_URL` | `gh-proxy` 加速的 nvm 仓库 | nvm 源码地址，失败回退 `github.com/nvm-sh/nvm.git` |
@@ -279,11 +318,11 @@ docker build \
 
 工作流：[`.github/workflows/docker-publish.yml`](./.github/workflows/docker-publish.yml)
 
-- **版本自动更新**：构建前通过 GitHub API 读取上游最新 Release / Tag，自动注入
-  `MAGPIE_REF` 与 `VERSION`；每天中国时间 05:00 定时构建，上游发版后镜像自动跟进
+- **版本自动更新**：构建前通过 GitHub API 读取 magpie 与 CLIProxyAPI 上游最新 Release / Tag，
+  自动注入 `MAGPIE_REF` / `VERSION` / `CLIPROXY_REF` / `CLIPROXY_VERSION`；每天中国时间 05:00 定时构建，上游发版后镜像自动跟进
 - **多架构**：`linux/amd64`、`linux/arm64`
 - **推送目标**：Docker Hub 与华为云 SWR，同时打 `latest` 与版本号 tag
-- **冒烟测试**：推送后拉取 amd64 镜像验证网关、CLI、`/config` 卷与 `/v1` 接口
+- **冒烟测试**：推送后拉取 amd64 镜像验证 magpie 网关、CLI、`/config` 卷、`/v1` 接口以及 CLIProxyAPI 二进制可执行
 - **SWR 兼容**：关闭 provenance / sbom，使用 Docker 媒体类型，避免 SWR 解析失败
 - **同一分支并发控制**：`concurrency` + `cancel-in-progress`，避免多架构构建堆积
 - **触发方式**：推送 `Dockerfile` / 工作流、手动 `workflow_dispatch`、每天定时、Star 仓库
@@ -295,8 +334,8 @@ curl -X POST \
   -H "Authorization: Bearer ${GITHUB_TOKEN}" \
   -H "Accept: application/vnd.github+json" \
   -H "X-GitHub-Api-Version: 2022-11-28" \
-  "https://api.github.com/repos/iflyelf/magpie-docker/actions/workflows/docker-publish.yml/dispatches" \
-  -d '{"ref":"main","inputs":{"version":"v0.1.2816"}}'
+  "https://api.github.com/repos/iflyelf/magpie-proxy-docker/actions/workflows/docker-publish.yml/dispatches" \
+  -d '{"ref":"main","inputs":{"version":"v0.1.2816","cliproxy_version":"v8.1.37"}}'
 ```
 
 ### 所需 Secrets
@@ -317,7 +356,53 @@ curl -X POST \
 | MCP 运行时 | 未内置 | 内置 Node.js（`npx`）+ uv（`uvx`），国内镜像加速 |
 | 特权模式 | 未适配 | 适配 `pid: host` / `ipc: host` / `privileged: true` |
 | 状态目录 | `/config` | `/config`（兼容） |
+| CLIProxyAPI | 未内置 | 同一镜像内置 `/CLIProxyAPI/CLIProxyAPI` |
 | 推送仓库 | GHCR | Docker Hub + 华为云 SWR |
+
+## CLIProxyAPI 使用说明
+
+镜像内 CLIProxyAPI 路径：
+
+```bash
+# 查看版本/参数
+docker run --rm --entrypoint /CLIProxyAPI/CLIProxyAPI iflyelf/magpie:latest -h
+
+# 单独运行 CLIProxyAPI（等价于 compose 中的 cliproxyapi 服务）
+docker run -d --name cliproxyapi --restart always \
+  --entrypoint /usr/bin/tini \
+  -v "$PWD/config.yaml:/CLIProxyAPI/config.yaml" \
+  -v "$PWD/auths:/root/.cli-proxy-api" \
+  -v "$PWD/logs:/CLIProxyAPI/logs" \
+  -e DEPLOY=cloud \
+  -e MANAGEMENT_PASSWORD='<管理密码>' \
+  -e PGSTORE_DSN='<PostgreSQL DSN>' \
+  -e HOME=/root \
+  -p 8317:8317 \
+  iflyelf/magpie:latest -- /CLIProxyAPI/CLIProxyAPI -config /CLIProxyAPI/config.yaml
+```
+
+配置示例见上游 `config.example.yaml`（镜像内 `/CLIProxyAPI/config.example.yaml`），
+生产环境请通过环境变量或宿主机挂载的 `config.yaml` 注入配置，不要将真实密码提交到仓库。
+
+## Kubernetes Chart
+
+Chart 项目位于 [`charts/magpie-chart`](./charts/magpie-chart)：
+
+- 两个 Deployment：`magpie` 与 `magpie-cliproxyapi`，共用同一镜像
+- CephFS 静态 PV/PVC 持久化：`magpie` 挂载到 `/config`，`cliproxyapi` 挂载到 `/data/cliproxyapi`
+- 硬性节点亲和性 + Pod 硬反亲和性、滚动更新、`wait: false`
+- AppArmor `Unconfined` + seccomp `RuntimeDefault`
+- `helmfile destroy` 自动清理 PVC / PV / VolumeAttachment / 命名空间
+- `prepare` / `presync` Hooks 修复 Helm 归属并等待 Terminating 命名空间
+- 敏感配置通过环境变量注入，不写入仓库
+
+```bash
+cd charts/magpie-chart
+export CLIPROXY_MANAGEMENT_PASSWORD='<管理密码>'
+export CLIPROXY_PGSTORE_DSN='<PostgreSQL DSN>'
+helmfile -f helmfile.yaml.gotmpl -e prod template
+helmfile -f helmfile.yaml.gotmpl -e prod sync
+```
 
 ## 许可
 

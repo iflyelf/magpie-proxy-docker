@@ -1,0 +1,135 @@
+nameOverride: ""
+fullnameOverride: ""
+
+image:
+  registry: swr.cn-east-3.myhuaweicloud.com/iflyelf
+  repository: magpie
+  tag: latest
+  pullPolicy: IfNotPresent
+  pullSecrets: []
+
+# 调度：硬性节点亲和性（Linux + 自定义标签）与硬性 Pod 反亲和性
+nodeLabelKey: application/magpie
+nodeLabelValue: "true"
+
+magpie:
+  replicaCount: 1
+  args:
+    - web
+    - --addr
+    - 0.0.0.0:3430
+    - --no-open
+  webKey: "change-me"
+  env:
+    TZ: Asia/Shanghai
+    MAGPIE_ADDR: 0.0.0.0:3425
+  service:
+    type: ClusterIP
+    gatewayPort: 3425
+    webPort: 3430
+  resources: {}
+  hostNetwork: false
+  hostPID: false
+  hostIPC: false
+  podSecurityContext:
+    appArmorProfile:
+      type: Unconfined
+    seccompProfile:
+      type: RuntimeDefault
+    runAsUser: 0
+    runAsGroup: 0
+    fsGroup: 0
+    runAsNonRoot: false
+  containerSecurityContext:
+    appArmorProfile:
+      type: Unconfined
+    seccompProfile:
+      type: RuntimeDefault
+    privileged: true
+    allowPrivilegeEscalation: true
+    runAsUser: 0
+    capabilities:
+      add:
+        - ALL
+      drop: []
+
+cliproxyapi:
+  replicaCount: 1
+  args:
+    - -config
+    - /CLIProxyAPI/config.yaml
+  # 写入 Secret 的环境变量（敏感配置）
+  env:
+    DEPLOY: cloud
+    MANAGEMENT_PASSWORD: "change-me"
+    PGSTORE_DSN: ""
+  # 非敏感环境变量
+  extraEnv:
+    HOME: /root
+    TZ: Asia/Shanghai
+    WRITABLE_PATH: /data/cliproxyapi
+    PGSTORE_LOCAL_PATH: /data/cliproxyapi/pgstore
+  config: |
+    config-version: 8
+    server:
+      host: "0.0.0.0"
+      port: 8317
+    management:
+      allow-remote: true
+    oauth:
+      auth-dir: "/data/cliproxyapi/auths"
+    plugins:
+      dir: "/data/cliproxyapi/plugins"
+    observability:
+      logs:
+        debug: false
+        logging-to-file: false
+  service:
+    type: ClusterIP
+    port: 8317
+  resources: {}
+  hostNetwork: false
+  hostPID: true
+  hostIPC: true
+  podSecurityContext:
+    appArmorProfile:
+      type: Unconfined
+    seccompProfile:
+      type: RuntimeDefault
+    runAsUser: 0
+    runAsGroup: 0
+    fsGroup: 0
+    runAsNonRoot: false
+  containerSecurityContext:
+    appArmorProfile:
+      type: Unconfined
+    seccompProfile:
+      type: RuntimeDefault
+    privileged: true
+    allowPrivilegeEscalation: true
+    runAsUser: 0
+    capabilities:
+      add:
+        - ALL
+      drop: []
+
+cephfs:
+  enabled: true
+  clusterID: "060bc41a-948d-11f1-bac1-0da08ea37022"
+  fsName: "cephfs"
+  csiDriver: "cephfs.csi.ceph.com"
+  secretName: "csi-cephfs-secret"
+  secretCreate: true
+  userID: "admin"
+  userKey: "AQCIfXlqHaabIBAA96h9RQ/iG+v7L5Pyi2p8PA=="
+  adminID: "admin"
+  adminKey: "AQCIfXlqHaabIBAA96h9RQ/iG+v7L5Pyi2p8PA=="
+  rootPath: "/k8s/prod/magpie"
+  storage: "20Gi"
+  accessModes:
+    - ReadWriteMany
+  reclaimPolicy: Retain
+  volumeMode: Filesystem
+  staticVolume: "true"
+  magpieSubPath: "magpie"
+  cliproxyapiSubPath: "cliproxyapi"

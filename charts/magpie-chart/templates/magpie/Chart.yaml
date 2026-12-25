@@ -1,0 +1,19 @@
+apiVersion: v2
+name: magpie
+description: magpie + CLIProxyAPI 统一 AI Agent 模型网关
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+keywords:
+  - magpie
+  - cliproxyapi
+  - ai-gateway
+  - llm
+home: https://github.com/iflyelf/magpie-proxy-docker
+sources:
+  - https://github.com/iflyelf/magpie-proxy-docker
+  - https://github.com/yetone/magpie
+  - https://github.com/router-for-me/CLIProxyAPI
+maintainers:
+  - name: iflyelf
+    email: iflyelf@example.com

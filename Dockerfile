@@ -1,8 +1,9 @@
 # syntax=docker/dockerfile:1
 #=================================================
-# magpie 镜像
+# magpie + CLIProxyAPI 镜像
 # 上游: https://github.com/yetone/magpie
-# 镜像: https://github.com/iflyelf/magpie-docker
+#       https://github.com/router-for-me/CLIProxyAPI
+# 镜像: https://github.com/iflyelf/magpie-proxy-docker
 # Lisence: MIT
 #=================================================
 #
@@ -23,8 +24,8 @@ FROM --platform=$BUILDPLATFORM iflyelf/ubuntu:latest AS builder
 
 LABEL org.opencontainers.image.authors="iflyelf" \
       org.opencontainers.image.vendor="iflyelf" \
-      org.opencontainers.image.title="magpie-docker" \
-      org.opencontainers.image.description="magpie - 统一的 AI Agent 模型网关 (builder)"
+      org.opencontainers.image.title="magpie-proxy-docker" \
+      org.opencontainers.image.description="magpie + CLIProxyAPI - 统一 AI Agent 模型网关镜像 (builder)"
 
 ARG TZ=Asia/Shanghai
 ENV TZ=${TZ}
@@ -68,16 +69,61 @@ RUN mkdir -p /out/config/home /out/config/cache /out/config/data \
 
 
 #############################
+#   CLIProxyAPI 构建阶段     #
+#############################
+# 与 magpie 使用同一个 builder 基础镜像（预装 Go），独立构建 CLIProxyAPI。
+# 使用 CGO_ENABLED=0 交叉编译，保证 amd64/arm64 多架构构建无需 QEMU 运行 Go。
+FROM --platform=$BUILDPLATFORM iflyelf/ubuntu:latest AS cliproxy-builder
+
+ARG TZ=Asia/Shanghai
+ENV TZ=${TZ}
+
+# CLIProxyAPI 源码与版本: GitHub Actions 会解析上游最新 Tag 后通过 --build-arg 注入
+ARG CLIPROXY_REPO=https://github.com/router-for-me/CLIProxyAPI.git
+ARG CLIPROXY_REF=main
+ARG CLIPROXY_VERSION=dev
+ARG CLIPROXY_COMMIT=none
+ARG BUILD_DATE=unknown
+
+# Go 模块代理 (国内加速, 海外构建可覆盖为 https://proxy.golang.org,direct)
+ARG GOPROXY=https://goproxy.cn,direct
+ENV GOPROXY=${GOPROXY}
+
+WORKDIR /src-cliproxy
+
+RUN set -eux; \
+    git init -q .; \
+    git remote add origin "${CLIPROXY_REPO}"; \
+    git fetch --depth 1 origin "${CLIPROXY_REF}"; \
+    git checkout -q --detach FETCH_HEAD; \
+    echo "CLIProxyAPI source: $(git rev-parse HEAD)"; \
+    mkdir -p /out; \
+    cp config.example.yaml /out/cliproxy-config.example.yaml
+
+ARG TARGETOS=linux
+ARG TARGETARCH
+
+RUN set -eux; \
+    export GOOS="${TARGETOS:-linux}"; \
+    export GOARCH="${TARGETARCH:-$(go env GOARCH)}"; \
+    export CGO_ENABLED=0; \
+    go build -buildvcs=false -trimpath \
+        -ldflags "-s -w -X main.Version=${CLIPROXY_VERSION} -X main.Commit=${CLIPROXY_COMMIT} -X main.BuildDate=${BUILD_DATE}" \
+        -o /out/CLIProxyAPI ./cmd/server/; \
+    ls -lh /out/CLIProxyAPI
+
+
+#############################
 #      运行阶段 runtime      #
 #############################
 FROM iflyelf/ubuntu:lite
 
 LABEL org.opencontainers.image.authors="iflyelf" \
       org.opencontainers.image.vendor="iflyelf" \
-      org.opencontainers.image.title="magpie-docker" \
-      org.opencontainers.image.description="magpie - 统一的 AI Agent 模型网关 (root / privileged / host pid & ipc)" \
-      org.opencontainers.image.source="https://github.com/iflyelf/magpie-docker" \
-      org.opencontainers.image.url="https://github.com/iflyelf/magpie-docker"
+      org.opencontainers.image.title="magpie-proxy-docker" \
+      org.opencontainers.image.description="magpie + CLIProxyAPI - 统一 AI Agent 模型网关 (root / privileged / host pid & ipc)" \
+      org.opencontainers.image.source="https://github.com/iflyelf/magpie-proxy-docker" \
+      org.opencontainers.image.url="https://github.com/iflyelf/magpie-proxy-docker"
 
 ARG TZ=Asia/Shanghai
 ENV TZ=${TZ}
@@ -208,13 +254,20 @@ RUN set -eux; \
     uv --version; \
     uvx --version
 
-# 拷贝编译产物与预创建的配置目录
+# 拷贝 magpie 编译产物与预创建的配置目录
 COPY --from=builder /out/magpie /magpie
 COPY --from=builder /out/config /config
 
+# 拷贝 CLIProxyAPI 编译产物与官方配置示例
+COPY --from=cliproxy-builder /out/CLIProxyAPI /CLIProxyAPI/CLIProxyAPI
+COPY --from=cliproxy-builder /out/cliproxy-config.example.yaml /CLIProxyAPI/config.example.yaml
+
 RUN set -eux; \
-    chmod 0755 /magpie; \
-    ln -sf /magpie /usr/local/bin/magpie
+    chmod 0755 /magpie /CLIProxyAPI/CLIProxyAPI; \
+    ln -sf /magpie /usr/local/bin/magpie; \
+    ln -sf /CLIProxyAPI/CLIProxyAPI /usr/local/bin/CLIProxyAPI; \
+    ln -sf /CLIProxyAPI/CLIProxyAPI /usr/local/bin/cliproxyapi; \
+    mkdir -p /CLIProxyAPI/logs /CLIProxyAPI/plugins /root/.cli-proxy-api
 
 # 环境变量:
 #   HOME / XDG_*  所有状态写入 /config, 重启或换新镜像不丢失
@@ -247,8 +300,8 @@ VOLUME ["/config"]
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
     CMD ["/magpie", "healthcheck"]
 
-# 3425 网关 / 3430 浏览器 UI
-EXPOSE 3425 3430
+# 3425/3430 magpie 网关与浏览器 UI；8317 CLIProxyAPI
+EXPOSE 3425 3430 8317
 
 # tini 作为 PID 1 回收僵尸进程; 传参行为与上游镜像一致
 ENTRYPOINT ["/usr/bin/tini", "--", "/magpie"]

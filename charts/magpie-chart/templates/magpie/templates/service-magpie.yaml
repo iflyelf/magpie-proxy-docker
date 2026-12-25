@@ -1,0 +1,24 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "magpie.fullname" . | quote }}
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    app.kubernetes.io/name: {{ include "magpie.name" . | quote }}
+    app.kubernetes.io/instance: {{ .Release.Name | quote }}
+    app.kubernetes.io/component: magpie
+spec:
+  type: {{ .Values.magpie.service.type }}
+  selector:
+    app.kubernetes.io/name: {{ include "magpie.name" . | quote }}
+    app.kubernetes.io/instance: {{ .Release.Name | quote }}
+    app.kubernetes.io/component: magpie
+  ports:
+    - name: gateway
+      port: {{ .Values.magpie.service.gatewayPort }}
+      targetPort: gateway
+      protocol: TCP
+    - name: web
+      port: {{ .Values.magpie.service.webPort }}
+      targetPort: web
+      protocol: TCP

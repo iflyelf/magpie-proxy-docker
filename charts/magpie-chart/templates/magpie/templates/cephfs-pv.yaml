@@ -1,0 +1,35 @@
+{{- if .Values.cephfs.enabled }}
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: {{ include "magpie.cephfs.pvName" . | quote }}
+  labels:
+    app: {{ include "magpie.name" . | quote }}
+    app.kubernetes.io/name: {{ include "magpie.name" . | quote }}
+    app.kubernetes.io/instance: {{ .Release.Name | quote }}
+    managed-by: helmfile
+spec:
+  accessModes:
+{{- toYaml .Values.cephfs.accessModes | nindent 4 }}
+  capacity:
+    storage: {{ .Values.cephfs.storage | quote }}
+  claimRef:
+    apiVersion: v1
+    kind: PersistentVolumeClaim
+    namespace: {{ .Release.Namespace | quote }}
+    name: {{ include "magpie.cephfs.pvcName" . | quote }}
+  csi:
+    driver: {{ .Values.cephfs.csiDriver | quote }}
+    nodeStageSecretRef:
+      name: {{ .Values.cephfs.secretName | quote }}
+      namespace: {{ .Release.Namespace | quote }}
+    volumeAttributes:
+      clusterID: {{ .Values.cephfs.clusterID | quote }}
+      fsName: {{ .Values.cephfs.fsName | quote }}
+      staticVolume: {{ .Values.cephfs.staticVolume | quote }}
+      rootPath: {{ .Values.cephfs.rootPath | quote }}
+    volumeHandle: {{ include "magpie.cephfs.pvName" . | quote }}
+  persistentVolumeReclaimPolicy: {{ .Values.cephfs.reclaimPolicy | quote }}
+  volumeMode: {{ .Values.cephfs.volumeMode | quote }}
+  storageClassName: ""
+{{- end }}

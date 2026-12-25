@@ -4,3 +4,8 @@ config/
 dist/
 *.log
 old/
+# CLIProxyAPI 本地运行数据与敏感配置（不要提交）
+config.yaml
+auths/
+logs/
+plugins/

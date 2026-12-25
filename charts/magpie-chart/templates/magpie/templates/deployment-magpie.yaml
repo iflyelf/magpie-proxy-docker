@@ -1,0 +1,99 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "magpie.fullname" . | quote }}
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    app.kubernetes.io/name: {{ include "magpie.name" . | quote }}
+    app.kubernetes.io/instance: {{ .Release.Name | quote }}
+    app.kubernetes.io/component: magpie
+spec:
+  replicas: {{ .Values.magpie.replicaCount }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "magpie.name" . | quote }}
+      app.kubernetes.io/instance: {{ .Release.Name | quote }}
+      app.kubernetes.io/component: magpie
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ include "magpie.name" . | quote }}
+        app.kubernetes.io/instance: {{ .Release.Name | quote }}
+        app.kubernetes.io/component: magpie
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+    spec:
+      {{- include "magpie.imagePullSecrets" . | nindent 6 }}
+      hostNetwork: {{ .Values.magpie.hostNetwork }}
+      hostPID: {{ .Values.magpie.hostPID }}
+      hostIPC: {{ .Values.magpie.hostIPC }}
+      {{- if .Values.magpie.hostNetwork }}
+      dnsPolicy: ClusterFirstWithHostNet
+      {{- end }}
+      securityContext:
+{{ toYaml .Values.magpie.podSecurityContext | indent 8 }}
+{{- include "magpie.affinity" (list "magpie" .) | nindent 6 }}
+      containers:
+        - name: magpie
+          image: {{ include "magpie.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy | quote }}
+          args:
+{{- toYaml .Values.magpie.args | nindent 12 }}
+          env:
+{{- range $key, $value := .Values.magpie.env }}
+            - name: {{ $key }}
+              value: {{ $value | toString | quote }}
+{{- end }}
+          envFrom:
+            - secretRef:
+                name: {{ printf "%s-secret" (include "magpie.fullname" .) | quote }}
+          ports:
+            - name: gateway
+              containerPort: 3425
+              protocol: TCP
+            - name: web
+              containerPort: 3430
+              protocol: TCP
+          securityContext:
+{{ toYaml .Values.magpie.containerSecurityContext | indent 12 }}
+          startupProbe:
+            tcpSocket:
+              port: gateway
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            failureThreshold: 30
+          livenessProbe:
+            tcpSocket:
+              port: gateway
+            initialDelaySeconds: 30
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            tcpSocket:
+              port: gateway
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+{{ toYaml .Values.magpie.resources | indent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /config
+{{- if .Values.cephfs.enabled }}
+              subPath: {{ .Values.cephfs.magpieSubPath | quote }}
+{{- end }}
+      volumes:
+        - name: data
+{{- if .Values.cephfs.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ include "magpie.cephfs.pvcName" . | quote }}
+{{- else }}
+          emptyDir: {}
+{{- end }}

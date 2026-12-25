@@ -1,0 +1,54 @@
+# ============================================
+# magpie + CLIProxyAPI 公共环境变量（所有环境共享默认值）
+# ============================================
+# 说明：所有配置项均支持通过环境变量覆盖，无需修改文件。
+# 格式：{{`{{ env "ENV_NAME" | default "默认值" }}`}}
+
+# ==================== 基础配置 ====================
+namespace: '{{ env "MAGPIE_NAMESPACE" | default "magpie" }}'
+environment: '{{ env "MAGPIE_ENVIRONMENT" | default "production" }}'
+releaseName: '{{ env "MAGPIE_RELEASE_NAME" | default "magpie" }}'
+chartVersion: '{{ env "MAGPIE_CHART_VERSION" | default "1.0.0" }}'
+
+# ==================== 镜像配置 ====================
+imageRegistry: '{{ env "MAGPIE_IMAGE_REGISTRY" | default "swr.cn-east-3.myhuaweicloud.com/iflyelf" }}'
+imageRepository: '{{ env "MAGPIE_IMAGE_REPOSITORY" | default "magpie" }}'
+imageTag: '{{ env "MAGPIE_IMAGE_TAG" | default "latest" }}'
+imagePullPolicy: '{{ env "MAGPIE_IMAGE_PULL_POLICY" | default "IfNotPresent" }}'
+# SWR/私有库拉取密钥名称（留空则不注入 imagePullSecrets）
+imagePullSecret: '{{ env "MAGPIE_IMAGE_PULL_SECRET" | default "" }}'
+
+# ==================== 副本与调度 ====================
+magpieReplicas: {{ env "MAGPIE_REPLICAS" | default "1" }}
+cliproxyapiReplicas: {{ env "CLIPROXY_REPLICAS" | default "1" }}
+nodeLabelKey: '{{ env "MAGPIE_NODE_LABEL_KEY" | default "application/magpie" }}'
+nodeLabelValue: '{{ env "MAGPIE_NODE_LABEL_VALUE" | default "true" }}'
+
+# ==================== magpie 配置 ====================
+magpieWebKey: '{{ env "MAGPIE_WEB_KEY" | default "change-me" }}'
+
+# ==================== CLIProxyAPI 配置 ====================
+cliproxyDeploy: '{{ env "CLIPROXY_DEPLOY" | default "cloud" }}'
+cliproxyManagementPassword: '{{ env "CLIPROXY_MANAGEMENT_PASSWORD" | default "change-me" }}'
+cliproxyPgstoreDsn: '{{ env "CLIPROXY_PGSTORE_DSN" | default "" }}'
+
+# ==================== CephFS 配置 ====================
+cephClusterID: '{{ env "CEPH_CLUSTER_ID" | default "060bc41a-948d-11f1-bac1-0da08ea37022" }}'
+cephFSName: '{{ env "CEPH_FS_NAME" | default "cephfs" }}'
+cephCSIDriver: '{{ env "CEPH_CSI_DRIVER" | default "cephfs.csi.ceph.com" }}'
+cephSecretName: '{{ env "CEPH_SECRET_NAME" | default "csi-cephfs-secret" }}'
+cephUserID: '{{ env "CEPH_USER_ID" | default "admin" }}'
+cephUserKey: '{{ env "CEPH_USER_KEY" | default "AQCIfXlqHaabIBAA96h9RQ/iG+v7L5Pyi2p8PA==" }}'
+cephRootPath: '{{ env "MAGPIE_CEPH_ROOT_PATH" | default "/k8s/prod/magpie" }}'
+cephStorage: '{{ env "MAGPIE_CEPH_STORAGE" | default "20Gi" }}'
+cephReclaimPolicy: '{{ env "MAGPIE_CEPH_RECLAIM_POLICY" | default "Retain" }}'
+
+# ==================== 资源限制 ====================
+magpieRequestsCpu: '{{ env "MAGPIE_REQUESTS_CPU" | default "500m" }}'
+magpieRequestsMemory: '{{ env "MAGPIE_REQUESTS_MEMORY" | default "1Gi" }}'
+magpieLimitsCpu: '{{ env "MAGPIE_LIMITS_CPU" | default "2" }}'
+magpieLimitsMemory: '{{ env "MAGPIE_LIMITS_MEMORY" | default "4Gi" }}'
+cliproxyRequestsCpu: '{{ env "CLIPROXY_REQUESTS_CPU" | default "500m" }}'
+cliproxyRequestsMemory: '{{ env "CLIPROXY_REQUESTS_MEMORY" | default "1Gi" }}'
+cliproxyLimitsCpu: '{{ env "CLIPROXY_LIMITS_CPU" | default "2" }}'
+cliproxyLimitsMemory: '{{ env "CLIPROXY_LIMITS_MEMORY" | default "4Gi" }}'

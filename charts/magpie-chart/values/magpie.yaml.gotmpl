@@ -1,0 +1,91 @@
+# ============================================
+# magpie + CLIProxyAPI Chart values 模板（由 Helmfile 渲染）
+# ============================================
+image:
+  registry: {{ .Values.imageRegistry | quote }}
+  repository: {{ .Values.imageRepository | quote }}
+  tag: {{ .Values.imageTag | quote }}
+  pullPolicy: {{ .Values.imagePullPolicy | quote }}
+{{- if .Values.imagePullSecret }}
+  pullSecrets:
+    - name: {{ .Values.imagePullSecret | quote }}
+{{- end }}
+
+nodeLabelKey: {{ .Values.nodeLabelKey | quote }}
+nodeLabelValue: {{ .Values.nodeLabelValue | quote }}
+
+magpie:
+  replicaCount: {{ .Values.magpieReplicas }}
+  webKey: {{ .Values.magpieWebKey | quote }}
+  env:
+    TZ: Asia/Shanghai
+    MAGPIE_ADDR: 0.0.0.0:3425
+  service:
+    type: ClusterIP
+    gatewayPort: 3425
+    webPort: 3430
+  resources:
+    requests:
+      cpu: {{ .Values.magpieRequestsCpu | quote }}
+      memory: {{ .Values.magpieRequestsMemory | quote }}
+    limits:
+      cpu: {{ .Values.magpieLimitsCpu | quote }}
+      memory: {{ .Values.magpieLimitsMemory | quote }}
+
+cliproxyapi:
+  replicaCount: {{ .Values.cliproxyapiReplicas }}
+  env:
+    DEPLOY: {{ .Values.cliproxyDeploy | quote }}
+    MANAGEMENT_PASSWORD: {{ .Values.cliproxyManagementPassword | quote }}
+    PGSTORE_DSN: {{ .Values.cliproxyPgstoreDsn | quote }}
+  extraEnv:
+    HOME: /root
+    TZ: Asia/Shanghai
+    WRITABLE_PATH: /data/cliproxyapi
+    PGSTORE_LOCAL_PATH: /data/cliproxyapi/pgstore
+  config: |
+    config-version: 8
+    server:
+      host: "0.0.0.0"
+      port: 8317
+    management:
+      allow-remote: true
+    oauth:
+      auth-dir: "/data/cliproxyapi/auths"
+    plugins:
+      dir: "/data/cliproxyapi/plugins"
+    observability:
+      logs:
+        debug: false
+        logging-to-file: false
+  service:
+    type: ClusterIP
+    port: 8317
+  resources:
+    requests:
+      cpu: {{ .Values.cliproxyRequestsCpu | quote }}
+      memory: {{ .Values.cliproxyRequestsMemory | quote }}
+    limits:
+      cpu: {{ .Values.cliproxyLimitsCpu | quote }}
+      memory: {{ .Values.cliproxyLimitsMemory | quote }}
+
+cephfs:
+  enabled: true
+  clusterID: {{ .Values.cephClusterID | quote }}
+  fsName: {{ .Values.cephFSName | quote }}
+  csiDriver: {{ .Values.cephCSIDriver | quote }}
+  secretName: {{ .Values.cephSecretName | quote }}
+  secretCreate: true
+  userID: {{ .Values.cephUserID | quote }}
+  userKey: {{ .Values.cephUserKey | quote }}
+  adminID: {{ .Values.cephUserID | quote }}
+  adminKey: {{ .Values.cephUserKey | quote }}
+  rootPath: {{ .Values.cephRootPath | quote }}
+  storage: {{ .Values.cephStorage | quote }}
+  accessModes:
+    - ReadWriteMany
+  reclaimPolicy: {{ .Values.cephReclaimPolicy | quote }}
+  volumeMode: Filesystem
+  staticVolume: "true"
+  magpieSubPath: magpie
+  cliproxyapiSubPath: cliproxyapi

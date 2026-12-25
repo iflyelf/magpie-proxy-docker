@@ -1,0 +1,21 @@
+{{- if .Values.cephfs.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "magpie.cephfs.pvcName" . | quote }}
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    app: {{ include "magpie.name" . | quote }}
+    app.kubernetes.io/name: {{ include "magpie.name" . | quote }}
+    app.kubernetes.io/instance: {{ .Release.Name | quote }}
+    app.kubernetes.io/component: cephfs
+    managed-by: helmfile
+spec:
+  accessModes:
+{{- toYaml .Values.cephfs.accessModes | nindent 4 }}
+  resources:
+    requests:
+      storage: {{ .Values.cephfs.storage | quote }}
+  storageClassName: ""
+  volumeName: {{ include "magpie.cephfs.pvName" . | quote }}
+{{- end }}

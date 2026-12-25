@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ printf "%s-cliproxyapi-config" (include "magpie.fullname" .) | quote }}
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    app.kubernetes.io/name: {{ include "magpie.name" . | quote }}
+    app.kubernetes.io/instance: {{ .Release.Name | quote }}
+    app.kubernetes.io/component: cliproxyapi
+data:
+  config.yaml: |
+{{ .Values.cliproxyapi.config | indent 4 }}

@@ -1,0 +1,11 @@
+magpie + CLIProxyAPI 已部署到命名空间 {{ .Release.Namespace }}。
+
+magpie:
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "magpie.fullname" . }} 3425:3425 3430:3430
+
+CLIProxyAPI:
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ printf "%s-cliproxyapi" (include "magpie.fullname" .) }} 8317:8317
+
+CephFS 数据目录（需提前在 CephFS 上创建）：
+  {{ .Values.cephfs.rootPath }}/{{ .Values.cephfs.magpieSubPath }}
+  {{ .Values.cephfs.rootPath }}/{{ .Values.cephfs.cliproxyapiSubPath }}

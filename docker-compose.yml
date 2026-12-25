@@ -40,7 +40,7 @@ services:
     environment:
       TZ: Asia/Shanghai
       MAGPIE_ADDR: 0.0.0.0:3425
-      MAGPIE_WEB_KEY: 455ab8ef6d96f84d51203f070f32a273
+      MAGPIE_WEB_KEY: ${MAGPIE_WEB_KEY:-change-me}
     # 配置容器连接的网络
     network_mode: "host"
     # 指定容器的 ulimits 限制值
@@ -49,3 +49,68 @@ services:
       nofile:
         soft: 65535
         hard: 65535
+
+  # CLIProxyAPI 服务（与 magpie 共用同一镜像，镜像内已编译 CLIProxyAPI）
+  cliproxyapi:
+    # 模拟一个伪终端
+    tty: true
+    # 打开标准输入，可以接受外部输入
+    stdin_open: true
+    # 指定容器名称
+    container_name: cliproxyapi
+    # 使用本仓库整合编译的 magpie + CLIProxyAPI 镜像
+    image: iflyelf/magpie:latest
+    # 国内推荐改用华为云 SWR:
+    # image: swr.cn-east-3.myhuaweicloud.com/iflyelf/magpie:latest
+    # 覆盖镜像默认 entrypoint（默认运行 magpie），改为运行 CLIProxyAPI
+    entrypoint: ["/usr/bin/tini", "--", "/CLIProxyAPI/CLIProxyAPI"]
+    command: ["-config", "/CLIProxyAPI/config.yaml"]
+    working_dir: /CLIProxyAPI
+    # 宿主机共享进程命名空间
+    pid: host
+    # 使用系统的 IPC 命名空间
+    ipc: host
+    # 允许容器中运行一些特权命令
+    privileged: true
+    # 指定容器退出后的重启策略为始终重启
+    restart: always
+    # 指定容器的内核能力(capacity)分配
+    cap_add:
+      - ALL
+    # dns 配置
+    dns:
+      - 10.0.9.60
+      - 10.0.9.61
+    # 数据卷所挂载路径设置
+    volumes:
+      # 配置文件
+      - ./config.yaml:/CLIProxyAPI/config.yaml:rw,cached
+      # 认证目录
+      - ./auths:/root/.cli-proxy-api:rw,cached
+      # 日志目录
+      - ./logs:/CLIProxyAPI/logs:rw,cached
+      # 同步宿主机时区与时间
+      - /usr/share/zoneinfo:/usr/share/zoneinfo:ro,cached
+      - /etc/localtime:/etc/localtime:ro,cached
+      # 共享内核
+      - /sys/fs/bpf:/sys/fs/bpf:rw,cached
+      - /lib/modules:/lib/modules:ro,cached
+      - /etc/sysctl.conf:/etc/sysctl.conf:ro,cached
+    # 环境变量
+    environment:
+      DEPLOY: cloud
+      MANAGEMENT_PASSWORD: ${CLIPROXY_MANAGEMENT_PASSWORD:-change-me}
+      PGSTORE_DSN: ${CLIPROXY_PGSTORE_DSN:-}
+      # 镜像默认 HOME=/config/home，CLIProxyAPI 使用 /root/.cli-proxy-api 作为认证目录
+      HOME: /root
+    # 配置容器连接的网络
+    network_mode: "host"
+    # 指定容器的 ulimits 限制值
+    ulimits:
+      nproc: 65535
+      nofile:
+        soft: 65535
+        hard: 65535
+    # 镜像默认 HEALTHCHECK 检查 magpie，CLIProxyAPI 服务禁用该健康检查
+    healthcheck:
+      test: ["NONE"]

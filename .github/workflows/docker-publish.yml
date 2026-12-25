@@ -1,11 +1,11 @@
 #=================================================
-# https://github.com/iflyelf/magpie-docker
+# https://github.com/iflyelf/magpie-proxy-docker
 # Lisence: MIT
 # Author: iflyelf
 # Blog: https://www.xiaonuo.live
 #=================================================
 
-name: 自动编译并上传镜像(magpie)
+name: 自动编译并上传镜像(magpie + CLIProxyAPI)
 
 # 镜像推送目标（Docker Hub + 华为云 SWR）
 # 组织名称可直接修改, 凭据通过 Secrets 配置:
@@ -17,6 +17,7 @@ env:
   SWR_ORGANIZATION: iflyelf
   IMAGE_NAME: magpie
   UPSTREAM_REPO: yetone/magpie
+  CLIPROXY_UPSTREAM_REPO: router-for-me/CLIProxyAPI
 
 # 设置触发条件
 on:
@@ -31,6 +32,10 @@ on:
     inputs:
       version:
         description: 'magpie 版本 Tag (如 v0.1.2816), 留空自动取 GitHub 最新 Tag'
+        required: false
+        default: ''
+      cliproxy_version:
+        description: 'CLIProxyAPI 版本 Tag (如 v8.1.37), 留空自动取 GitHub 最新 Tag'
         required: false
         default: ''
   # 定时触发编译(中国时间每天早5点, UTC 前一天21点), 上游发版后自动跟进
@@ -56,6 +61,9 @@ jobs:
     outputs:
       version: ${{ steps.latest.outputs.version }}  # 不带 v, 用于镜像 tag
       ref: ${{ steps.latest.outputs.ref }}          # 带 v, 用于源码 checkout 与 VERSION
+      cliproxy_version: ${{ steps.cliproxy.outputs.cliproxy_version }}
+      cliproxy_ref: ${{ steps.cliproxy.outputs.cliproxy_ref }}
+      cliproxy_commit: ${{ steps.cliproxy.outputs.cliproxy_commit }}
     steps:
       - name: 获取 magpie 最新版本
         id: latest
@@ -102,6 +110,42 @@ jobs:
           echo "ref=${REF}" >> "${GITHUB_OUTPUT}"
           echo "version=${REF#v}" >> "${GITHUB_OUTPUT}"
           echo "✅ 解析到 magpie 版本: ${REF}"
+
+      - name: 获取 CLIProxyAPI 最新版本
+        id: cliproxy
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_VERSION: ${{ inputs.cliproxy_version }}
+        run: |
+          set -euo pipefail
+          V="${INPUT_VERSION:-}"
+          api() { curl -fsSL --retry 3 --max-time 30 \
+                    -H "Authorization: Bearer ${GH_TOKEN}" \
+                    -H "Accept: application/vnd.github+json" "$1"; }
+
+          if [ -z "$V" ]; then
+            V=$(api "https://api.github.com/repos/${CLIPROXY_UPSTREAM_REPO}/tags?per_page=100" \
+                | jq -r '.[].name' \
+                | grep -E '^v?[0-9]+\.[0-9]+\.[0-9]+$' \
+                | sort -V | tail -1 || true)
+          fi
+          if [ -z "$V" ]; then
+            V=$(git ls-remote --tags --refs "https://github.com/${CLIPROXY_UPSTREAM_REPO}.git" \
+                | awk -F/ '{print $NF}' \
+                | grep -E '^v?[0-9]+\.[0-9]+\.[0-9]+$' \
+                | sort -V | tail -1 || true)
+          fi
+          [ -n "$V" ] || { echo "ERROR: 无法解析 CLIProxyAPI 最新版本" >&2; exit 1; }
+          case "$V" in
+            v*) REF="$V" ;;
+            *)  REF="v$V" ;;
+          esac
+          COMMIT=$(git ls-remote "https://github.com/${CLIPROXY_UPSTREAM_REPO}.git" "${REF}^{}" | awk '{print $1}' | head -1 || true)
+          [ -n "$COMMIT" ] || COMMIT="$REF"
+          echo "cliproxy_ref=${REF}" >> "${GITHUB_OUTPUT}"
+          echo "cliproxy_version=${REF#v}" >> "${GITHUB_OUTPUT}"
+          echo "cliproxy_commit=${COMMIT}" >> "${GITHUB_OUTPUT}"
+          echo "✅ 解析到 CLIProxyAPI 版本: ${REF} (${COMMIT})"
 
   #=================================================
   # 2. 多架构构建并推送
@@ -171,6 +215,9 @@ jobs:
           build-args: |
             MAGPIE_REF=${{ needs.resolve-version.outputs.ref }}
             VERSION=${{ needs.resolve-version.outputs.ref }}
+            CLIPROXY_REF=${{ needs.resolve-version.outputs.cliproxy_ref }}
+            CLIPROXY_VERSION=${{ needs.resolve-version.outputs.cliproxy_ref }}
+            CLIPROXY_COMMIT=${{ needs.resolve-version.outputs.cliproxy_commit }}
           tags: |
             ${{ secrets.DOCKER_USERNAME }}/${{ env.IMAGE_NAME }}:${{ matrix.DOCKER_TAG }}
             ${{ secrets.DOCKER_USERNAME }}/${{ env.IMAGE_NAME }}:${{ needs.resolve-version.outputs.version }}
@@ -218,6 +265,10 @@ jobs:
           # 镜像内 CLI 与 bash/sh 终端可用
           docker exec magpie-smoke /bin/bash -c 'magpie healthcheck && ls -la /config'
           docker exec magpie-smoke /bin/sh -c 'echo sh works'
+
+          # 校验镜像内 CLIProxyAPI 二进制可执行
+          docker run --rm --entrypoint /bin/bash "${IMAGE}" -c \
+            '/CLIProxyAPI/CLIProxyAPI -h 2>&1 | grep -q "CLIProxyAPI Version"'
 
           CODE=$(curl -s -o /tmp/body.json -w '%{http_code}' \
             -H "Authorization: Bearer ${KEY}" -H 'Content-Type: application/json' \

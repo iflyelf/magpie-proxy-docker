@@ -1,0 +1,108 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ printf "%s-cliproxyapi" (include "magpie.fullname" .) | quote }}
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    app.kubernetes.io/name: {{ include "magpie.name" . | quote }}
+    app.kubernetes.io/instance: {{ .Release.Name | quote }}
+    app.kubernetes.io/component: cliproxyapi
+spec:
+  replicas: {{ .Values.cliproxyapi.replicaCount }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "magpie.name" . | quote }}
+      app.kubernetes.io/instance: {{ .Release.Name | quote }}
+      app.kubernetes.io/component: cliproxyapi
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ include "magpie.name" . | quote }}
+        app.kubernetes.io/instance: {{ .Release.Name | quote }}
+        app.kubernetes.io/component: cliproxyapi
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap-cliproxyapi.yaml") . | sha256sum }}
+    spec:
+      {{- include "magpie.imagePullSecrets" . | nindent 6 }}
+      hostNetwork: {{ .Values.cliproxyapi.hostNetwork }}
+      hostPID: {{ .Values.cliproxyapi.hostPID }}
+      hostIPC: {{ .Values.cliproxyapi.hostIPC }}
+      {{- if .Values.cliproxyapi.hostNetwork }}
+      dnsPolicy: ClusterFirstWithHostNet
+      {{- end }}
+      securityContext:
+{{ toYaml .Values.cliproxyapi.podSecurityContext | indent 8 }}
+{{- include "magpie.affinity" (list "cliproxyapi" .) | nindent 6 }}
+      containers:
+        - name: cliproxyapi
+          image: {{ include "magpie.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy | quote }}
+          command:
+            - /usr/bin/tini
+            - --
+            - /CLIProxyAPI/CLIProxyAPI
+          args:
+{{- toYaml .Values.cliproxyapi.args | nindent 12 }}
+          workingDir: /CLIProxyAPI
+          env:
+{{- range $key, $value := .Values.cliproxyapi.extraEnv }}
+            - name: {{ $key }}
+              value: {{ $value | toString | quote }}
+{{- end }}
+          envFrom:
+            - secretRef:
+                name: {{ printf "%s-cliproxyapi-secret" (include "magpie.fullname" .) | quote }}
+          ports:
+            - name: http
+              containerPort: 8317
+              protocol: TCP
+          securityContext:
+{{ toYaml .Values.cliproxyapi.containerSecurityContext | indent 12 }}
+          startupProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            failureThreshold: 30
+          livenessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+{{ toYaml .Values.cliproxyapi.resources | indent 12 }}
+          volumeMounts:
+            - name: config
+              mountPath: /CLIProxyAPI/config.yaml
+              subPath: config.yaml
+              readOnly: true
+            - name: data
+              mountPath: /data/cliproxyapi
+{{- if .Values.cephfs.enabled }}
+              subPath: {{ .Values.cephfs.cliproxyapiSubPath | quote }}
+{{- end }}
+      volumes:
+        - name: config
+          configMap:
+            name: {{ printf "%s-cliproxyapi-config" (include "magpie.fullname" .) | quote }}
+        - name: data
+{{- if .Values.cephfs.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ include "magpie.cephfs.pvcName" . | quote }}
+{{- else }}
+          emptyDir: {}
+{{- end }}
