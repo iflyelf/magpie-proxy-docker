@@ -19,6 +19,8 @@ OpenAI/Gemini/Claude/Codex/Grok 兼容代理接口。
   - 运行阶段：`iflyelf/ubuntu:lite`，仅拷贝编译产物，体积更小
   - 通过 `CGO_ENABLED=0` 交叉编译，多架构构建不依赖 QEMU 跑 Go 编译器
 - **整合编译 CLIProxyAPI**：同一镜像内置 `/CLIProxyAPI/CLIProxyAPI` 与 `magpie` 二进制，`docker-compose.yml` 同时提供 `magpie` 和 `cliproxyapi` 两个服务
+- **分阶段构建**：builder 使用 `iflyelf/ubuntu:latest`，runtime 使用 `iflyelf/ubuntu:lite` 并显式补充运行依赖（含 jq，用于 CLIProxyAPI 入口脚本自动 URL 编码）与环境变量
+- **原生多架构并行构建**：GitHub Actions 使用 `ubuntu-latest`（amd64）与 `ubuntu-24.04-arm`（arm64）原生 runner 并行构建，最后由 `merge` 作业通过 `docker manifest` 合并多架构清单，无需 QEMU
 - **默认 root 启动**，可直接配合以下 Docker 特权配置使用：
 
   ```yaml
@@ -323,12 +325,15 @@ docker build \
 
 - **版本自动更新**：构建前通过 GitHub API 读取 magpie 与 CLIProxyAPI 上游最新 Release / Tag，
   自动注入 `MAGPIE_REF` / `VERSION` / `CLIPROXY_REF` / `CLIPROXY_VERSION`；每天中国时间 05:00 定时构建，上游发版后镜像自动跟进
-- **多架构**：`linux/amd64`、`linux/arm64`
-- **推送目标**：Docker Hub 与华为云 SWR，同时打 `latest` 与版本号 tag
-- **冒烟测试**：推送后拉取 amd64 镜像验证 magpie 网关、CLI、`/config` 卷、`/v1` 接口以及 CLIProxyAPI 二进制可执行
+- **原生多架构并行构建（不使用 QEMU）**：
+  - `ubuntu-latest` 原生构建并推送 `latest-amd64` / `<version>-amd64`
+  - `ubuntu-24.04-arm` 原生构建并推送 `latest-arm64` / `<version>-arm64`
+  - `merge` 作业使用 `docker manifest create/annotate/push` 合并为 `latest` 与 `<version>` 多架构清单
+- **推送目标**：Docker Hub 与华为云 SWR；单架构构建产物先推送，合并后再生成最终多架构 tag
+- **冒烟测试**：amd64 构建后拉取版本镜像验证 magpie 网关、CLI、`/config` 卷、`/v1` 接口以及 CLIProxyAPI 二进制可执行
 - **SWR 兼容**：关闭 provenance / sbom，使用 Docker 媒体类型，避免 SWR 解析失败
 - **同一分支并发控制**：`concurrency` + `cancel-in-progress`，避免多架构构建堆积
-- **触发方式**：推送 `Dockerfile` / 工作流、手动 `workflow_dispatch`、每天定时、Star 仓库
+- **触发方式**：推送 `Dockerfile` / `.dockerignore` / `scripts/**` / 工作流、手动 `workflow_dispatch`、每天定时、Star 仓库
 
 手动触发并指定版本：
 
@@ -381,7 +386,7 @@ docker run -d --name cliproxyapi --restart always \
   -e CLIPROXY_PG_PASSWORD='<原始数据库密码>' \
   -e HOME=/root \
   -p 8317:8317 \
-  iflyelf/magpie:latest -- /CLIProxyAPI/CLIProxyAPI -config /CLIProxyAPI/config.yaml
+  iflyelf/magpie:latest -- /usr/local/bin/cliproxyapi-entrypoint.sh -config /CLIProxyAPI/config.yaml
 ```
 
 配置示例见上游 `config.example.yaml`（镜像内 `/CLIProxyAPI/config.example.yaml`），

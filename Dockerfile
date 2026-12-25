@@ -151,6 +151,7 @@ ARG PKG_DEPS="\
     unzip \
     zip \
     tar \
+    jq \
     procps \
     tini \
     util-linux"
