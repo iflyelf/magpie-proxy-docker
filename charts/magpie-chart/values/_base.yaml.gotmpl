@@ -1,89 +1,146 @@
 # ============================================
 # magpie + CLIProxyAPI 公共环境变量（所有环境共享默认值）
 # ============================================
-# 说明：所有配置项均支持通过环境变量覆盖，无需修改文件。
-# 格式：{{`{{ env "ENV_NAME" | default "默认值" }}`}}
+# 说明：
+# - 所有配置项均支持通过环境变量覆盖，无需修改文件；
+# - 各环境（default/dev/staging/prod）都会先加载本文件，再加载 helmfile 中的环境覆盖；
+# - 格式：{{`{{ env "ENV_NAME" | default "默认值" }}`}}
+# - 敏感配置（密码/密钥）请通过环境变量或 Secret 注入，不要写入仓库。
 
 # ==================== 基础配置 ====================
+# Kubernetes 命名空间（环境变量：MAGPIE_NAMESPACE）
 namespace: '{{ env "MAGPIE_NAMESPACE" | default "magpie" }}'
+# 环境标识（环境变量：MAGPIE_ENVIRONMENT，例如 production/staging/development）
 environment: '{{ env "MAGPIE_ENVIRONMENT" | default "production" }}'
+# Helm release 名称（环境变量：MAGPIE_RELEASE_NAME）
 releaseName: '{{ env "MAGPIE_RELEASE_NAME" | default "magpie" }}'
+# 本地固定版本 Chart 版本号（环境变量：MAGPIE_CHART_VERSION，需与 charts/magpie-<version>.tgz 一致）
 chartVersion: '{{ env "MAGPIE_CHART_VERSION" | default "1.0.0" }}'
 
 # ==================== 镜像配置 ====================
+# 镜像仓库地址（环境变量：MAGPIE_IMAGE_REGISTRY；默认华为云 SWR）
 imageRegistry: '{{ env "MAGPIE_IMAGE_REGISTRY" | default "swr.cn-east-3.myhuaweicloud.com/iflyelf" }}'
+# 镜像仓库路径/名称（环境变量：MAGPIE_IMAGE_REPOSITORY；同一镜像内含 magpie 与 CLIProxyAPI）
 imageRepository: '{{ env "MAGPIE_IMAGE_REPOSITORY" | default "magpie" }}'
+# 镜像标签（环境变量：MAGPIE_IMAGE_TAG；默认 latest，配合 Always 始终拉取最新镜像）
 imageTag: '{{ env "MAGPIE_IMAGE_TAG" | default "latest" }}'
+# 镜像拉取策略（环境变量：MAGPIE_IMAGE_PULL_POLICY；默认 Always：每次启动/重建都拉取最新镜像）
 imagePullPolicy: '{{ env "MAGPIE_IMAGE_PULL_POLICY" | default "Always" }}'
-# SWR/私有库拉取密钥名称（留空则不注入 imagePullSecrets）
+# SWR/私有库拉取密钥名称（环境变量：MAGPIE_IMAGE_PULL_SECRET；留空则不注入 imagePullSecrets）
 imagePullSecret: '{{ env "MAGPIE_IMAGE_PULL_SECRET" | default "" }}'
 
 # ==================== 副本与调度 ====================
+# magpie 副本数（环境变量：MAGPIE_REPLICAS；默认 1）
 magpieReplicas: {{ env "MAGPIE_REPLICAS" | default "1" }}
+# CLIProxyAPI 副本数（环境变量：CLIPROXY_REPLICAS；默认 1）
 cliproxyapiReplicas: {{ env "CLIPROXY_REPLICAS" | default "1" }}
+# 硬性节点亲和性标签键（环境变量：MAGPIE_NODE_LABEL_KEY；与 kubernetes.io/os=linux 同时满足）
 nodeLabelKey: '{{ env "MAGPIE_NODE_LABEL_KEY" | default "application/magpie" }}'
+# 硬性节点亲和性标签值（环境变量：MAGPIE_NODE_LABEL_VALUE；示例：kubectl label node <node> application/magpie=true）
 nodeLabelValue: '{{ env "MAGPIE_NODE_LABEL_VALUE" | default "true" }}'
 
 # ==================== 服务配置 ====================
 # 注意：hostNetwork=true 时 Pod 直接使用宿主机网络，容器端口会直接监听在宿主机上；
-# Service 仅作为集群内稳定访问入口（ClusterIP/NodePort/LoadBalancer 可配置）。
+# Service 仅作为集群内稳定访问入口（支持 ClusterIP / NodePort / LoadBalancer 可配置）。
+# magpie 主网关 Service 类型（环境变量：MAGPIE_SERVICE_TYPE；默认 ClusterIP）
 magpieServiceType: '{{ env "MAGPIE_SERVICE_TYPE" | default "ClusterIP" }}'
+# magpie 主网关 Service 端口（环境变量：MAGPIE_SERVICE_PORT；默认 3425）
 magpieServicePort: {{ env "MAGPIE_SERVICE_PORT" | default "3425" }}
+# magpie 主网关容器 targetPort（环境变量：MAGPIE_SERVICE_TARGET_PORT；默认 3425）
 magpieServiceTargetPort: {{ env "MAGPIE_SERVICE_TARGET_PORT" | default "3425" }}
+# magpie 主网关 NodePort（环境变量：MAGPIE_SERVICE_NODE_PORT；仅 NodePort/LoadBalancer 类型生效，留空自动分配）
 magpieServiceNodePort: '{{ env "MAGPIE_SERVICE_NODE_PORT" | default "" }}'
+# magpie 主网关 Service 端口名称（环境变量：MAGPIE_SERVICE_PORT_NAME；默认 gateway）
 magpieServicePortName: '{{ env "MAGPIE_SERVICE_PORT_NAME" | default "gateway" }}'
+# magpie Web UI Service 端口（环境变量：MAGPIE_WEB_PORT；默认 3430）
 magpieWebPort: {{ env "MAGPIE_WEB_PORT" | default "3430" }}
+# magpie Web UI 容器 targetPort（环境变量：MAGPIE_WEB_TARGET_PORT；默认 3430）
 magpieWebTargetPort: {{ env "MAGPIE_WEB_TARGET_PORT" | default "3430" }}
+# magpie Web UI NodePort（环境变量：MAGPIE_WEB_NODE_PORT；仅 NodePort/LoadBalancer 类型生效）
 magpieWebNodePort: '{{ env "MAGPIE_WEB_NODE_PORT" | default "" }}'
+# magpie Web UI Service 端口名称（环境变量：MAGPIE_WEB_PORT_NAME；默认 web）
 magpieWebPortName: '{{ env "MAGPIE_WEB_PORT_NAME" | default "web" }}'
+# CLIProxyAPI Service 类型（环境变量：CLIPROXY_SERVICE_TYPE；默认 ClusterIP）
 cliproxyServiceType: '{{ env "CLIPROXY_SERVICE_TYPE" | default "ClusterIP" }}'
+# CLIProxyAPI Service 端口（环境变量：CLIPROXY_SERVICE_PORT；默认 8317）
 cliproxyServicePort: {{ env "CLIPROXY_SERVICE_PORT" | default "8317" }}
+# CLIProxyAPI 容器 targetPort（环境变量：CLIPROXY_SERVICE_TARGET_PORT；默认 8317）
 cliproxyServiceTargetPort: {{ env "CLIPROXY_SERVICE_TARGET_PORT" | default "8317" }}
+# CLIProxyAPI NodePort（环境变量：CLIPROXY_SERVICE_NODE_PORT；仅 NodePort/LoadBalancer 类型生效）
 cliproxyServiceNodePort: '{{ env "CLIPROXY_SERVICE_NODE_PORT" | default "" }}'
+# CLIProxyAPI Service 端口名称（环境变量：CLIPROXY_SERVICE_PORT_NAME；默认 http）
 cliproxyServicePortName: '{{ env "CLIPROXY_SERVICE_PORT_NAME" | default "http" }}'
 
 # ==================== magpie 配置 ====================
-# 网关监听地址（容器内必须 0.0.0.0 才能通过 Kubernetes Service/节点访问）
+# 网关监听地址（环境变量：MAGPIE_ADDR；容器内必须为 0.0.0.0 才能通过 Kubernetes Service/宿主机访问）
 magpieAddr: '{{ env "MAGPIE_ADDR" | default "0.0.0.0:3425" }}'
-# 其他机器访问网关使用的公开地址，例如 http://192.168.1.20:3425；留空自动使用请求地址
+# 其他机器访问网关使用的公开地址（环境变量：MAGPIE_PUBLIC_URL；例如 http://192.168.1.20:3425；留空自动使用请求地址）
 magpiePublicUrl: '{{ env "MAGPIE_PUBLIC_URL" | default "" }}'
-# Web UI 固定密钥（敏感配置，写入 Secret 并以 MAGPIE_WEB_KEY 环境变量注入）
+# Web UI 固定密钥（环境变量：MAGPIE_WEB_KEY；敏感配置，写入 Secret 并以 MAGPIE_WEB_KEY 环境变量注入）
 magpieWebKey: '{{ env "MAGPIE_WEB_KEY" | default "change-me" }}'
-# magpie 实例名称（多实例/日志展示区分）
+# magpie 实例名称（环境变量：MAGPIE_NAME；多实例/日志展示区分）
 magpieName: '{{ env "MAGPIE_NAME" | default "magpie" }}'
 
 # ==================== CLIProxyAPI 配置 ====================
+# 部署模式（环境变量：CLIPROXY_DEPLOY；例如 cloud）
 cliproxyDeploy: '{{ env "CLIPROXY_DEPLOY" | default "cloud" }}'
+# 管理 API 密码（环境变量：CLIPROXY_MANAGEMENT_PASSWORD；敏感配置，禁止明文提交仓库，默认占位 change-me）
 cliproxyManagementPassword: '{{ env "CLIPROXY_MANAGEMENT_PASSWORD" | default "change-me" }}'
 
 # ==================== CLIProxyAPI PostgreSQL 配置 ====================
-# CLIProxyAPI 通过环境变量 PGSTORE_DSN 连接 PostgreSQL（不是 config.yaml 字段）。
-# Chart 根据以下连接信息与原始密码自动进行 URL 编码并拼装 PGSTORE_DSN，无需手动编码。
+# 说明：CLIProxyAPI 通过环境变量 PGSTORE_DSN 连接 PostgreSQL（不是 config.yaml 字段）。
+# 以下连接信息与原始密码由 Chart 自动进行 URL 编码并拼装 PGSTORE_DSN，无需手动编码；
+# 密码为空时不注入 PGSTORE_DSN，CLIProxyAPI 使用本地文件存储。
+# PostgreSQL 主机地址（环境变量：CLIPROXY_PG_HOST；默认 10.0.51.88）
 cliproxyPgHost: '{{ env "CLIPROXY_PG_HOST" | default "10.0.51.88" }}'
+# PostgreSQL 端口（环境变量：CLIPROXY_PG_PORT；默认 6000）
 cliproxyPgPort: {{ env "CLIPROXY_PG_PORT" | default "6000" }}
+# PostgreSQL 数据库名（环境变量：CLIPROXY_PG_DATABASE；默认 cliproxyapi）
 cliproxyPgDatabase: '{{ env "CLIPROXY_PG_DATABASE" | default "cliproxyapi" }}'
+# PostgreSQL 用户名（环境变量：CLIPROXY_PG_USER；默认 iflyelf）
 cliproxyPgUser: '{{ env "CLIPROXY_PG_USER" | default "iflyelf" }}'
-# 密码禁止写入仓库，必须通过环境变量 CLIPROXY_PG_PASSWORD 注入（Chart 自动进行 URL 编码）
+# PostgreSQL 原始密码（环境变量：CLIPROXY_PG_PASSWORD；禁止写入仓库；Chart 自动进行 URL 编码并拼装 DSN）
 cliproxyPgPassword: '{{ env "CLIPROXY_PG_PASSWORD" | default "" }}'
+# PostgreSQL schema（环境变量：CLIPROXY_PGSTORE_SCHEMA；默认 public）
 cliproxyPgstoreSchema: '{{ env "CLIPROXY_PGSTORE_SCHEMA" | default "public" }}'
 
 # ==================== CephFS 配置 ====================
+# 说明：Chart 会创建 CephFS 静态 PV/PVC，并按 cephRootPath 下子目录挂载：
+#   - magpie:      <rootPath>/magpie      -> /config
+#   - cliproxyapi: <rootPath>/cliproxyapi -> /data/cliproxyapi
+# Ceph 集群 ID（环境变量：CEPH_CLUSTER_ID；通过 ceph fsid 获取）
 cephClusterID: '{{ env "CEPH_CLUSTER_ID" | default "060bc41a-948d-11f1-bac1-0da08ea37022" }}'
+# CephFS 文件系统名称（环境变量：CEPH_FS_NAME；通过 ceph fs ls 获取，默认 cephfs）
 cephFSName: '{{ env "CEPH_FS_NAME" | default "cephfs" }}'
+# CephFS CSI 驱动名称（环境变量：CEPH_CSI_DRIVER；默认 cephfs.csi.ceph.com）
 cephCSIDriver: '{{ env "CEPH_CSI_DRIVER" | default "cephfs.csi.ceph.com" }}'
+# CephFS 认证 Secret 名称（环境变量：CEPH_SECRET_NAME；默认 csi-cephfs-secret）
 cephSecretName: '{{ env "CEPH_SECRET_NAME" | default "csi-cephfs-secret" }}'
+# Ceph 认证用户 ID（环境变量：CEPH_USER_ID；不带 client. 前缀，默认 admin）
 cephUserID: '{{ env "CEPH_USER_ID" | default "admin" }}'
+# Ceph 认证用户密钥（环境变量：CEPH_USER_KEY；通过 ceph auth get-key client.<user> 获取）
 cephUserKey: '{{ env "CEPH_USER_KEY" | default "AQCIfXlqHaabIBAA96h9RQ/iG+v7L5Pyi2p8PA==" }}'
+# CephFS 静态 PV 根路径（环境变量：MAGPIE_CEPH_ROOT_PATH；默认 /k8s/prod/magpie，需提前在 CephFS 上创建目录）
 cephRootPath: '{{ env "MAGPIE_CEPH_ROOT_PATH" | default "/k8s/prod/magpie" }}'
+# PVC 申请容量（环境变量：MAGPIE_CEPH_STORAGE；默认 20Gi，静态 PV 容量需 >= 该值）
 cephStorage: '{{ env "MAGPIE_CEPH_STORAGE" | default "20Gi" }}'
+# PV 回收策略（环境变量：MAGPIE_CEPH_RECLAIM_POLICY；默认 Retain 保留底层 CephFS 数据，Delete 会删除数据）
 cephReclaimPolicy: '{{ env "MAGPIE_CEPH_RECLAIM_POLICY" | default "Retain" }}'
 
 # ==================== 资源限制 ====================
+# magpie CPU requests（环境变量：MAGPIE_REQUESTS_CPU；默认 500m）
 magpieRequestsCpu: '{{ env "MAGPIE_REQUESTS_CPU" | default "500m" }}'
+# magpie 内存 requests（环境变量：MAGPIE_REQUESTS_MEMORY；默认 1Gi）
 magpieRequestsMemory: '{{ env "MAGPIE_REQUESTS_MEMORY" | default "1Gi" }}'
+# magpie CPU limits（环境变量：MAGPIE_LIMITS_CPU；默认 2）
 magpieLimitsCpu: '{{ env "MAGPIE_LIMITS_CPU" | default "2" }}'
+# magpie 内存 limits（环境变量：MAGPIE_LIMITS_MEMORY；默认 4Gi）
 magpieLimitsMemory: '{{ env "MAGPIE_LIMITS_MEMORY" | default "4Gi" }}'
+# CLIProxyAPI CPU requests（环境变量：CLIPROXY_REQUESTS_CPU；默认 500m）
 cliproxyRequestsCpu: '{{ env "CLIPROXY_REQUESTS_CPU" | default "500m" }}'
+# CLIProxyAPI 内存 requests（环境变量：CLIPROXY_REQUESTS_MEMORY；默认 1Gi）
 cliproxyRequestsMemory: '{{ env "CLIPROXY_REQUESTS_MEMORY" | default "1Gi" }}'
+# CLIProxyAPI CPU limits（环境变量：CLIPROXY_LIMITS_CPU；默认 2）
 cliproxyLimitsCpu: '{{ env "CLIPROXY_LIMITS_CPU" | default "2" }}'
+# CLIProxyAPI 内存 limits（环境变量：CLIPROXY_LIMITS_MEMORY；默认 4Gi）
 cliproxyLimitsMemory: '{{ env "CLIPROXY_LIMITS_MEMORY" | default "4Gi" }}'
